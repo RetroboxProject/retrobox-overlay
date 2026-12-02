@@ -1,0 +1,48 @@
+# The overlay's page in Retrobox's settings window (retrobox --settings),
+# which edits overlay.ini in ~/.config/retrobox. retrobox-core reads it through
+# component.ini ([settings] pages); the format is described in retrobox-core's
+# lib/retrobox/settings/component_pages.py. Texts: i18n/<language>.yaml.
+id: overlay
+icon: input-gaming
+ini: overlay.ini
+dropins: false
+groups:
+  - id: overlay_menu
+    settings:
+      - {section: overlay, key: side, kind: choice, default: right, choices: [right, left]}
+      - {section: overlay, key: dim, kind: decimal, default: "0.75", limits: [0, 1, 0.05]}
+      - {section: overlay, key: animation_ms, kind: integer, default: "150", limits: [0, 1000, 10, ms]}
+      - {section: overlay, key: icons, kind: bool, default: "true"}
+      - {section: overlay, key: take_keyboard, kind: choice, default: auto, choices: [auto, "yes", "no"]}
+      - {section: touch, key: row_scale, kind: decimal, default: "1", limits: [1, 2, 0.05]}
+  - id: overlay_clock
+    settings:
+      - {section: clock, key: enabled, kind: bool, default: "true"}
+      - {section: clock, key: size, kind: choice, default: big, choices: [big, small]}
+      - {section: clock, key: position, kind: choice, default: top, choices: [top, center, bottom]}
+      - {section: clock, key: color, kind: color, default: FFFFFFFF}
+      - {section: clock, key: time_format, kind: text}
+      - {section: clock, key: date_format, kind: text}
+      - {section: clock, key: small_format, kind: text}
+  - id: overlay_status
+    settings:
+      - {section: status, key: battery_percent, kind: bool, default: "true"}
+      - {section: system, key: standby, kind: bool, default: "true"}
+      - {section: system, key: performance, kind: bool, default: "true"}
+  - id: overlay_sounds
+    settings:
+      - {section: sounds, key: volume, kind: integer, default: "50", limits: [0, 100, 5, "%"]}
+      - {section: volume, key: toast, kind: bool, default: "false"}
+  - id: overlay_break
+    settings:
+      - {section: break, key: after_min, kind: integer, default: "120", limits: [0, 720, 15, min]}
+      - {section: break, key: every_min, kind: integer, default: "30", limits: [0, 240, 5, min]}
+  - id: overlay_osk
+    settings:
+      - {section: osk, key: layout, kind: text}
+      - {section: osk, key: variant, kind: text}
+      - {section: osk, key: model, kind: text}
+      - {section: osk, key: options, kind: text}
+  - id: overlay_manual
+    settings:
+      - {section: manual, key: scaling, kind: choice, default: compositor, choices: [compositor, overlay]}

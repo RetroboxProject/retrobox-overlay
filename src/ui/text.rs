@@ -20,9 +20,9 @@ use crate::theme::Rgba;
 
 /// Fonts with the scripts the overlay's languages need (Latin, Cyrillic), the
 /// first one that exists being the default: Ubuntu Condensed, as
-/// EmulationStation's own (its resource first, else the distribution's).
+/// EmulationStation's own (its resource first, see `fallback_fonts`, else
+/// the distribution's).
 const FALLBACK_FONTS: &[&str] = &[
-    "/opt/retrobox/frontend/resources/ubuntu_condensed.ttf",
     "/usr/share/fonts/truetype/ubuntu/UbuntuCondensed-Regular.ttf",
     "/usr/share/fonts/truetype/ubuntu/Ubuntu-C.ttf",
     "/usr/share/fonts/ubuntu/UbuntuCondensed-Regular.ttf",
@@ -147,6 +147,15 @@ pub struct Fonts {
 
 /// The bold face next to a font file: `Name-Bold.ttf` for
 /// `Name-Regular.ttf` (or `Name.ttf`), if there is one.
+/// The fallback fonts, EmulationStation's own first.
+fn fallback_fonts() -> Vec<PathBuf> {
+    std::iter::once(retrobox_input::paths::frontend_resource(
+        "ubuntu_condensed.ttf",
+    ))
+    .chain(FALLBACK_FONTS.iter().map(PathBuf::from))
+    .collect()
+}
+
 fn bold_sibling(path: &Path) -> Option<PathBuf> {
     let stem = path.file_stem()?.to_str()?;
     let extension = path.extension()?.to_str()?;
@@ -193,11 +202,7 @@ impl Fonts {
         }
 
         let mut default_family = None;
-        for path in FALLBACK_FONTS
-            .iter()
-            .map(Path::new)
-            .filter(|path| path.exists())
-        {
+        for path in fallback_fonts().iter().filter(|path| path.exists()) {
             if db.load_font_file(path).is_ok() && default_family.is_none() {
                 default_family = family_of(&db, path);
                 if let Some(bold) = bold_sibling(path) {

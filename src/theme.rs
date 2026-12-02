@@ -152,7 +152,9 @@ impl Default for Background {
 
 /// Where the help prompts' icons are when the theme names none: the
 /// resources of Retrobox's EmulationStation.
-pub const ES_HELP_ICONS: &str = "/opt/retrobox/frontend/resources/help";
+pub fn es_help_icons() -> PathBuf {
+    retrobox_input::paths::frontend_resource("help")
+}
 
 /// The help prompts at the bottom of the screen (`helpsystem` of the theme's
 /// system view, ES's `HelpStyle`), in pixels on ES's screen.
@@ -176,7 +178,8 @@ pub struct HelpTheme {
 
 impl Default for HelpTheme {
     fn default() -> Self {
-        let icon = |name: &str, file: &str| (name.to_owned(), Path::new(ES_HELP_ICONS).join(file));
+        let icons = es_help_icons();
+        let icon = |name: &str, file: &str| (name.to_owned(), icons.join(file));
         Self {
             visible: true,
             position: None,

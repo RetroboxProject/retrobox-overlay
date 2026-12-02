@@ -4,16 +4,15 @@
 //! lit; the selected mapping's keys are lit as the selection.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 
 use cosmic_text::Align;
 use tiny_skia::Pixmap;
 
 use super::{Page, Panel, Target, fill};
 use crate::controls::Mapping;
-use crate::theme::ES_HELP_ICONS;
+use crate::theme::es_help_icons;
 use crate::ui::help::draw_svg;
-use crate::ui::keyboard::{KEYBOARD_SVG, KeyColors, Keyboard};
+use crate::ui::keyboard::{KeyColors, Keyboard, keyboard_svg};
 use crate::ui::text::{Fonts, TextBox};
 
 /// The page, ready to draw.
@@ -89,7 +88,7 @@ impl Panel {
             let Some((file, _)) = input_icon(input) else {
                 continue;
             };
-            let path = Path::new(ES_HELP_ICONS).join(file);
+            let path = es_help_icons().join(file);
             if let (Some(plain), Some(selected)) = (
                 draw_svg(&path, size, style.color),
                 draw_svg(&path, size, style.selected_color),
@@ -112,7 +111,7 @@ impl Panel {
             chosen_legend: self.background,
         };
         let width = (self.width as f32 - 2.0 * self.padding()).round() as u32;
-        let keyboard = Keyboard::load(Path::new(KEYBOARD_SVG), width, &mapped, &colors);
+        let keyboard = Keyboard::load(&keyboard_svg(), width, &mapped, &colors);
         let page = ControlsPage {
             title,
             rows,

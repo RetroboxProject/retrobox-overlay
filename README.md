@@ -296,6 +296,23 @@ The package has two programs:
   (`--show`, started by the daemon), the on-screen keyboard (`--osk`) and the install screen
   (`--task`, started by the launcher).
 
+It is a Retrobox **component**: [`component.ini`](component.ini) tells retrobox-core what it
+needs (core 0.8 and EmulationStation), what it provides (the `overlay`, `task-screen`,
+`input-daemon`, `on-screen-keyboard` and `volume-toast` capabilities, the two commands), the
+service to run with EmulationStation (`retrobox-inputd`, through its systemd user unit when
+packaged) and its page of the settings window
+([`share/settings/overlay.yaml`](share/settings/overlay.yaml), translated in
+[`share/settings/i18n/`](share/settings/i18n)). The packages install it in
+`/usr/share/retrobox/components/overlay/`; the tarball is the same folder, for a checkout of
+retrobox-core (`bin/retrobox --install-component retrobox-overlay-<version>-<arch>.tar.gz`).
+They also add the repository to `retrobox-update`'s release lists
+(`/usr/share/retrobox/releases.d/50-retrobox-overlay.list`).
+
+EmulationStation's resources (the help icons, its font, the keyboard picture) are found in
+`$RETROBOX_FRONTEND_DIR`, else the `emulationstation` component's folder, else the
+install's `frontend/`; Retrobox's own commands (`retrobox-emukill`) in its `bin/`, else in the
+components installed from their tarball, else in the `PATH`.
+
 What they read:
 
 * **`session.json`** (Retrobox's runtime directory): the running game, its controllers, the
@@ -411,7 +428,7 @@ Ctrl and Shift: how the launcher is asked to offer an emulator's installation ag
 * A Wayland compositor with `wlr-layer-shell` (KWin, labwc, sway and other wlroots
   compositors), or an X11 server. Without layer-shell (GNOME) it falls back to X11 through
   XWayland. `wp_alpha_modifier` (KWin 6.1+, labwc 0.9+) adds the fade-in.
-* retrobox-core and retrobox-emulationstation (the packages depend on both).
+* retrobox-core 0.8 or later and retrobox-emulationstation (the packages depend on both).
 * Read access to `/dev/input/event*` and `/dev/uinput` (the `input` group).
 * Optional: `poppler-utils` for the manuals; `wpctl`/`pw-dump` (PipeWire) or `pactl`
   (PulseAudio) for the volume and the audio page, `pw-cat` or `pacat` for the sounds; `busctl` or `brightnessctl` for the
@@ -448,12 +465,15 @@ A Cargo workspace: the overlay (this package, `src/`), the input daemon
 ```bash
 cargo build --release          # target/release/retrobox-overlay and retrobox-inputd
 cargo test && cargo clippy     # what CI checks (clippy pedantic, warnings are errors)
-cargo deb --no-build           # .deb  (cargo install cargo-deb)
-cargo generate-rpm             # .rpm  (cargo install cargo-generate-rpm)
+scripts/package.sh             # .deb, .rpm and component tarball in dist/
+scripts/package.sh tarball     # only retrobox-overlay-<version>-<arch>.tar.gz
 ```
 
-It needs `libxkbcommon` (with its development files to build). GitHub Actions build the `.deb`
-and `.rpm` for amd64 and arm64 on every `v*` tag and publish them with a `SHA256SUMS` file.
+`scripts/package.sh` fills in `component.ini`'s version and architecture
+(`target/component.ini`, which the packages install) before building; the `.deb` needs
+`cargo-deb`, the `.rpm` `cargo-generate-rpm`. It needs `libxkbcommon` (with its development
+files to build). GitHub Actions build the three for amd64 and arm64 on every `v*` tag and
+publish them with a `SHA256SUMS` file.
 
 To try it by hand: `RUST_LOG=debug retrobox-overlay --demo` shows the menu without a game, from
 a Wayland or X11 session; `RUST_LOG=debug retrobox-inputd` runs the daemon. When not run from a

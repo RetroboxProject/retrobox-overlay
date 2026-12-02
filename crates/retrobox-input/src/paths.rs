@@ -108,13 +108,63 @@ pub fn layered_file(path: &str) -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
+/// The component directories Retrobox exported (`RETROBOX_COMPONENTS_DIR`,
+/// `:`-separated): where the components installed from their tarball are.
+fn components_dirs() -> Vec<PathBuf> {
+    env::var_os("RETROBOX_COMPONENTS_DIR")
+        .map(|dirs| {
+            env::split_paths(&dirs)
+                .filter(|dir| dir.is_absolute())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// A component's root: the one installed from its tarball (in one of the
+/// component directories), else the one its package installed
+/// (`$XDG_DATA_DIRS/retrobox/components/<name>`).
+pub fn component_root(name: &str) -> Option<PathBuf> {
+    let data_dirs = env::var_os("XDG_DATA_DIRS")
+        .filter(|dirs| !dirs.is_empty())
+        .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    components_dirs()
+        .into_iter()
+        .chain(env::split_paths(&data_dirs).map(|dir| dir.join("retrobox").join("components")))
+        .map(|dir| dir.join(name))
+        .find(|root| root.join("component.ini").is_file())
+}
+
+/// EmulationStation's directory (its `resources/` are the overlay's
+/// fallback icons, font and keyboard): `RETROBOX_FRONTEND_DIR`, else the
+/// `emulationstation` component's, else the install's `frontend/`.
+pub fn frontend_dir() -> PathBuf {
+    env_path("RETROBOX_FRONTEND_DIR")
+        .or_else(|| component_root("emulationstation"))
+        .or_else(|| root_dir().map(|root| root.join("frontend")))
+        .unwrap_or_else(|| PathBuf::from(PACKAGED_ROOT).join("frontend"))
+}
+
+/// A file of EmulationStation's `resources/`.
+pub fn frontend_resource(path: &str) -> PathBuf {
+    frontend_dir().join("resources").join(path)
+}
+
 /// A Retrobox command: from the install's `bin/` (`RETROBOX_ROOTDIR`, else
-/// the packages' `/opt/retrobox`), else from `$PATH`.
+/// the packages' `/opt/retrobox`), else from a component installed from its
+/// tarball, else from `$PATH`.
 pub fn retrobox_command(name: &str) -> PathBuf {
     env_path("RETROBOX_ROOTDIR")
         .into_iter()
         .chain(std::iter::once(PathBuf::from(PACKAGED_ROOT)))
         .map(|root| root.join("bin").join(name))
-        .find(|path| path.exists())
+        .chain(
+            components_dirs()
+                .into_iter()
+                .filter_map(|dir| std::fs::read_dir(dir).ok())
+                .flatten()
+                .flatten()
+                .map(|entry| entry.path().join("bin").join(name)),
+        )
+        .find(|path| path.is_file())
         .unwrap_or_else(|| PathBuf::from(name))
 }

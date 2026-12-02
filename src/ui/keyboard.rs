@@ -17,7 +17,9 @@ use tiny_skia::{FilterQuality, Paint, Pattern, Pixmap, Rect, SpreadMode, Transfo
 use crate::theme::Rgba;
 
 /// The picture, among EmulationStation's resources.
-pub const KEYBOARD_SVG: &str = "/opt/retrobox/frontend/resources/kblayout.svg";
+pub fn keyboard_svg() -> std::path::PathBuf {
+    retrobox_input::paths::frontend_resource("kblayout.svg")
+}
 
 /// The colours the picture is drawn in (its own are greys).
 #[derive(Debug, Clone, Copy)]

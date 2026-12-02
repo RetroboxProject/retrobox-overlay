@@ -15,7 +15,6 @@ use cosmic_text::Align;
 use tiny_skia::{Paint, PathBuilder, Pixmap, Stroke, Transform};
 
 use std::collections::HashMap;
-use std::path::Path;
 
 use super::icons::Icon;
 use super::layout::{Layout, Page, Slot, Step};
@@ -239,7 +238,7 @@ impl Osk {
     /// The theme's icons for the controller buttons the keys name, drawn in
     /// the text colour and in the selected one.
     fn badge_icons(theme: &MenuTheme, keys: &[Key], height: u32) -> HashMap<String, BadgeIcon> {
-        let fallback = Path::new(crate::theme::ES_HELP_ICONS);
+        let fallback = crate::theme::es_help_icons();
         keys.iter()
             .filter_map(|key| key.badge.as_ref())
             .filter_map(|name| {
