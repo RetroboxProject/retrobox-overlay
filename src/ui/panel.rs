@@ -345,14 +345,19 @@ impl StatusLine {
                 text(pixmap, fonts, &mut right, &format!("{}%", battery.percent));
                 right -= icon_size * 0.25;
             }
-            right -= icon_size;
-            draw_icon(
-                pixmap,
-                Icon::battery(battery),
+            if let Some(image) = super::battery::render(
+                battery.percent,
+                battery.charging,
                 icon_size,
-                (right, icon_top),
-                color,
-            );
+                color.to_color(),
+            ) {
+                right -= image.width() as f32;
+                crate::ui::blit(
+                    pixmap,
+                    &image,
+                    (right.round() as i32, icon_top.round() as i32),
+                );
+            }
             right -= gap;
         }
         if let Some(network) = bar.status.network {

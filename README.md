@@ -419,7 +419,12 @@ Ctrl and Shift: how the launcher is asked to offer an emulator's installation ag
   on, else X11's primary output, KDE's (`kscreen-doctor`) or the one the overlay shows on.
 * **Volume:** `wpctl` or `pactl`; changes elsewhere are followed through `pw-dump --monitor`
   or `pactl subscribe`, never polled.
-* **Status line:** read from sysfs every second; a controller's battery is left out.
+* **Status line:** read from sysfs every second; a controller's battery is left out (an
+  Ethernet cable wins over Wi-Fi; several batteries add up). The battery is drawn, not an icon
+  (`src/ui/battery.rs`: red at 15 % or less, a bolt while charging). `src/system/status.rs` and
+  `src/ui/battery.rs` are the same files in
+  [retrobox-greeter](https://github.com/RetroboxProject/retrobox-greeter), whose screens use the
+  same status line at the same place: change both.
 
 </details>
 

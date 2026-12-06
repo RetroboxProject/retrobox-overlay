@@ -16,7 +16,7 @@ use crate::emulator::EmuAction;
 use crate::savestates::StateMode;
 use crate::system::SliderKind;
 use crate::system::power::PowerAction;
-use crate::system::status::{Battery, Network};
+use crate::system::status::Network;
 use crate::theme::Rgba;
 
 /// Both sets draw on a grid 24 high (24×24 but for the Switch's emblem).
@@ -78,11 +78,6 @@ pub enum Icon {
     WifiZero,
     WifiOff,
     EthernetPort,
-    BatteryLow,
-    BatteryMedium,
-    BatteryFull,
-    BatteryCharging,
-    BatteryWarning,
     CornerDownLeft,
     ArrowBigUp,
     ArrowBigUpDash,
@@ -101,7 +96,7 @@ pub enum Icon {
 
 impl Icon {
     /// Every icon (for `named`).
-    pub const ALL: [Self; 50] = [
+    pub const ALL: [Self; 45] = [
         Self::Play,
         Self::Save,
         Self::History,
@@ -135,11 +130,6 @@ impl Icon {
         Self::WifiZero,
         Self::WifiOff,
         Self::EthernetPort,
-        Self::BatteryLow,
-        Self::BatteryMedium,
-        Self::BatteryFull,
-        Self::BatteryCharging,
-        Self::BatteryWarning,
         Self::CornerDownLeft,
         Self::ArrowBigUp,
         Self::ArrowBigUpDash,
@@ -232,17 +222,6 @@ impl Icon {
         }
     }
 
-    /// The battery's icon: its charge, or that it is charging.
-    pub fn battery(battery: Battery) -> Self {
-        match battery.percent {
-            _ if battery.charging => Self::BatteryCharging,
-            75.. => Self::BatteryFull,
-            40.. => Self::BatteryMedium,
-            15.. => Self::BatteryLow,
-            _ => Self::BatteryWarning,
-        }
-    }
-
     /// The icon's file: its name in its set (Remix Icon's or Lucide's; the
     /// ones made for the overlay are named alike).
     const fn file(self) -> (&'static str, &'static str) {
@@ -280,11 +259,6 @@ impl Icon {
             Self::WifiZero => icon!("signal-wifi-line"),
             Self::WifiOff => icon!("signal-wifi-off-line"),
             Self::EthernetPort => icon!("ethernet-port"),
-            Self::BatteryLow => icon!("battery-low-line"),
-            Self::BatteryMedium => icon!("battery-medium-line"),
-            Self::BatteryFull => icon!("battery-full-line"),
-            Self::BatteryCharging => icon!("battery-charge-line"),
-            Self::BatteryWarning => icon!("battery-line"),
             Self::CornerDownLeft => icon!("corner-down-left-line"),
             Self::ArrowBigUp => icon!("arrow-up-line"),
             Self::ArrowBigUpDash => icon!("upload-line"),

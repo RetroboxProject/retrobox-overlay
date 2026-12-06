@@ -1,6 +1,7 @@
 //! Drawing: the side menu, the clock, the manual, the on-screen keyboard and their text.
 
 pub mod audio;
+pub mod battery;
 pub mod clock;
 pub mod help;
 pub mod icons;

@@ -5,8 +5,6 @@ Remix Icon 4.5.0 (https://remixicon.com), Copyright (c) 2017 Remix Design,
 Apache License 2.0 (LICENSE-remixicon): the files named after Remix Icon's
 own (*-line, space). As published, but for these:
 
-  battery-medium-line.svg    battery-low-line.svg, its charge bar to the middle
-  battery-full-line.svg      battery-low-line.svg, its charge bar to the end
   volume-down-line.svg       moved 3 units left, its speaker where the other
                              volume icons have theirs
   signal-wifi-low-line.svg   signal-wifi-line.svg, its lower part filled
@@ -23,6 +21,9 @@ flat line ends) and round dots; disc-3 redrawn as a filled disc with a wider
 hole; coffee with its handle lower and its steam longer and wavy; settings
 redrawn: a filled gear with eight thin teeth of straight lines and a wide
 round hole.
+
+The battery is not an icon file: it is drawn (src/ui/battery.rs, the same as
+retrobox-greeter's), its level filling it continuously.
 
 Made for the overlay, in the same manner: system (the System page's entry),
 the gear of settings without its top tooth and with a wider hole, its ring
