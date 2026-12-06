@@ -2525,6 +2525,8 @@ impl State {
             {
                 self.input(Input::press(nav));
             }
+            // a held volume key goes on (the compositor repeats it, X11 sends presses)
+            Nav::VolumeUp | Nav::VolumeDown => self.input(Input::press(nav)),
             _ => {}
         }
     }
@@ -2700,6 +2702,17 @@ impl State {
         }
     }
 
+    /// A volume key of the keyboard on X11, with the task screen open: the volume changes.
+    fn x11_volume_key(&mut self, keycode: u8, pressed: bool) {
+        if let Some(nav) = x11_key_nav(keycode).filter(|&nav| volume_key(nav).is_some()) {
+            self.input(if pressed {
+                Input::press(nav)
+            } else {
+                Input::release(nav)
+            });
+        }
+    }
+
     fn x11_events(&mut self) {
         let Some(conn) = self.display.x11().map(|x11| Rc::clone(&x11.conn)) else {
             return;
@@ -2725,10 +2738,15 @@ impl State {
         };
         match event {
             XEvent::Expose(event) if event.count == 0 => self.x11_expose(event.window),
+            // (the task screen takes the keyboard: the volume keys, which it would not pass on to
+            // the session's bindings, are handled here, and the key still goes to the terminal's
+            // keyboard state)
             XEvent::KeyPress(event) if self.task.is_some() => {
+                self.x11_volume_key(event.detail, true);
                 self.x11_task_key(event.detail, event.state, true);
             }
             XEvent::KeyRelease(event) if self.task.is_some() => {
+                self.x11_volume_key(event.detail, false);
                 self.x11_task_key(event.detail, event.state, false);
             }
             XEvent::KeyPress(event) => {
@@ -2932,6 +2950,10 @@ impl KeyboardHandler for State {
     ) {
         log::debug!("key {:?}", event.keysym);
         if self.task.is_some() {
+            // the volume keys work in the task screen too
+            if let Some(nav) = key_nav(event.keysym).filter(|&nav| volume_key(nav).is_some()) {
+                self.key_press(nav);
+            }
             self.wayland_task_key(&event);
             return;
         }
@@ -2949,6 +2971,9 @@ impl KeyboardHandler for State {
         event: KeyEvent,
     ) {
         if self.task.is_some() {
+            if let Some(nav) = key_nav(event.keysym).filter(|&nav| volume_key(nav).is_some()) {
+                self.key_repeat(nav);
+            }
             self.wayland_task_key(&event);
             return;
         }
