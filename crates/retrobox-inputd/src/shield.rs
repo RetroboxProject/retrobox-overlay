@@ -89,8 +89,13 @@ impl Shield {
 }
 
 /// Whether the running game's emulator needs the shield (any but
-/// RetroArch's); none outside games (EmulationStation needs none).
+/// RetroArch's); none outside games (EmulationStation needs none), nor with
+/// EmulationStation in front of one (Home mode).
 pub fn wanted(runtime_dir: &Path) -> bool {
+    // with EmulationStation in front of the game, the hotkey's shortcuts are its own
+    if retrobox_input::home::es_in_front(runtime_dir) {
+        return false;
+    }
     let emulator = std::fs::read_to_string(runtime_dir.join("session.json"))
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())

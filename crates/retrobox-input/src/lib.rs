@@ -13,6 +13,7 @@ pub mod breaks;
 pub mod es_input;
 pub mod es_settings;
 pub mod held;
+pub mod home;
 pub mod instance;
 pub mod launch;
 pub mod logging;

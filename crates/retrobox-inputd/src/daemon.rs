@@ -492,8 +492,8 @@ pub fn run(runtime_dir: &Path, parent: Option<i32>) -> Result<()> {
     Ok(())
 }
 
-/// Follow `session.json`: written, replaced or removed, the mapper reads it
-/// again.
+/// Follow `session.json` (and `home.json`, which says whether EmulationStation is in
+/// front of the game): written, replaced or removed, the mapper reads it again.
 fn watch_session(handle: &LoopHandle<'static, State>, runtime_dir: &Path) -> Result<()> {
     let inotify = Inotify::init(InitFlags::IN_NONBLOCK | InitFlags::IN_CLOEXEC)
         .context("cannot watch the runtime directory")?;
@@ -569,7 +569,7 @@ fn is_session(event: &InotifyEvent) -> bool {
     event
         .name
         .as_deref()
-        .is_some_and(|name| name == SESSION_FILE)
+        .is_some_and(|name| name == SESSION_FILE || name == retrobox_input::home::HOME_FILE)
 }
 
 /// Send a signal to the overlay.

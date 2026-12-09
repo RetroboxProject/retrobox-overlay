@@ -106,7 +106,12 @@ impl Mapper {
         runtime_dir: &Path,
         pads: impl IntoIterator<Item = (&'a Path, &'a Device, Option<&'a Layout>)>,
     ) {
-        let session = Session::load(runtime_dir);
+        // EmulationStation in front of the game (its Home mode) has the controllers
+        let session = if retrobox_input::home::es_in_front(runtime_dir) {
+            None
+        } else {
+            Session::load(runtime_dir)
+        };
         if session == self.session {
             return;
         }
