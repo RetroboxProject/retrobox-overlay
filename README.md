@@ -400,6 +400,11 @@ Ctrl and Shift: how the launcher is asked to offer an emulator's installation ag
   conversion. The task screen draws its window and output box (rounded rectangles over most of
   the screen) once per layout, and finds the cell under the pointer by arithmetic: its font is
   fixed-width.
+* **A game on standby has no game menu.** With EmulationStation's Home mode, while the
+  frontend is the window in front of a running game (`home.json` says so), the overlay opens as it
+  does with no game: only the system's menu (System page, sliders), none of the game's entries
+  (save states, discs, reset, its pages) and no on-screen keyboard, since there is no game
+  window to type on. The theme is still EmulationStation's.
 * **The game keeps the focus.** Opened from a controller, the overlay does not take the
   keyboard (`take_keyboard = auto`): many games slow down when they lose the focus. Opened
   from the keyboard it takes it, and closes when another window gets it (Alt+Tab).

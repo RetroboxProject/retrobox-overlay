@@ -113,6 +113,14 @@ impl Session {
         }
     }
 
+    /// The game the menu is about: this one, unless EmulationStation is in
+    /// front of it (Home mode). The game is on standby then, and the menu is
+    /// the system's, as with no game: nothing of the game (save states,
+    /// discs, reset, its pages) is offered over a frontend that has none of it.
+    pub fn in_front(self, runtime_dir: &Path) -> Option<Self> {
+        (!retrobox_input::home::es_in_front(runtime_dir)).then_some(self)
+    }
+
     /// How long the game has been running: its emulator's age.
     pub fn running_for(&self) -> Option<Duration> {
         retrobox_input::breaks::game_age(self.start_time)
@@ -242,6 +250,23 @@ mod tests {
         let savestates = session.savestates.unwrap();
         assert_eq!(savestates.name, "Game");
         assert!(savestates.autoload);
+    }
+
+    #[test]
+    fn a_game_on_standby_is_not_the_menus_game() {
+        let dir = std::env::temp_dir().join(format!("standby-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_file(dir.join(retrobox_input::home::HOME_FILE));
+        let session: Session = serde_json::from_str(r#"{"pid": 1}"#).unwrap();
+        assert!(session.clone().in_front(&dir).is_some());
+
+        let mine = std::process::id();
+        std::fs::write(
+            dir.join(retrobox_input::home::HOME_FILE),
+            format!(r#"{{"version": 1, "pid": {mine}, "focused": true}}"#),
+        )
+        .unwrap();
+        assert!(session.in_front(&dir).is_none());
     }
 
     #[test]

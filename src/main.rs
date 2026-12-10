@@ -557,7 +557,7 @@ fn run(
         read_controls(&screens, sender.clone());
     }
 
-    let session = Session::load(&runtime_dir);
+    let (look_session, session) = running_games(&runtime_dir);
     // the power options are there even where a game turns the menu off
     if !popup && !overlay_allowed(demo, osk, session.as_ref()) {
         return Ok(());
@@ -565,7 +565,7 @@ fn run(
     // the overlay comes up alone: no toast over it, or taking its focus away
     toast::close_shown(&runtime_dir);
 
-    let (theme, config, language, translator) = look(&runtime_dir, session.as_ref());
+    let (theme, config, language, translator) = look(&runtime_dir, look_session.as_ref());
 
     let in_game = session.is_some() || demo;
     let (info, subtitle) = heading(session.as_ref(), (osk, popup), &translator);
@@ -727,6 +727,17 @@ fn read_controls(
         system::read_primary(sender.clone());
     }
     system::read_volume(sender);
+}
+
+/// The running game, twice: for the theme (EmulationStation's, whoever is
+/// in front), and for the menu, which is the game's unless EmulationStation
+/// is in front of it (the game is on standby then: the system's menu).
+fn running_games(runtime_dir: &Path) -> (Option<Session>, Option<Session>) {
+    let session = Session::load(runtime_dir);
+    let menu = session
+        .clone()
+        .and_then(|session| session.in_front(runtime_dir));
+    (session, menu)
 }
 
 /// Whether the game lets this overlay open (see `osk_allowed`).
