@@ -66,16 +66,6 @@ pub struct FontRef {
 }
 
 impl FontRef {
-    /// The fixed-width font (the default one when the system has none).
-    pub fn monospace(size: f32, line_height: f32) -> Self {
-        Self {
-            path: PathBuf::from(MONOSPACE_KEY),
-            size,
-            line_height,
-            bold: false,
-        }
-    }
-
     /// The same font, bold.
     pub fn bold(&self) -> Self {
         Self {

@@ -12,7 +12,6 @@ pub mod panel;
 pub mod picture;
 pub mod power;
 pub mod states;
-pub mod task;
 pub mod text;
 pub mod toast;
 pub mod viewer;

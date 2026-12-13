@@ -19,7 +19,6 @@ menu-save-quit = Zapisz i wyjdź
 # the power button and its page (sleep in games; restart and turn off
 # outside them), and the sliders
 menu-system = System
-menu-update = Aktualizuj system
 menu-standby = Tryb uśpienia
 menu-reboot = Uruchom ponownie
 menu-poweroff = Wyłącz
@@ -71,26 +70,6 @@ osk-accents = Akcenty
 # the emulator or content's name)
 help-scroll = PRZEWIŃ
 help-cancel = ANULUJ
-task-yes = Tak
-task-no = Nie
-task-ok = OK
-task-ask = { $label } nie jest zainstalowany. Zainstalować teraz?
-task-installing = Instalowanie: { $label }…
-task-failed = Nie udało się zainstalować: { $label }
-task-done = { $label } jest zainstalowany
-task-reinstall-ask = Zainstalować { $label } ponownie? Zostanie zaktualizowany.
-task-reinstalling = Ponowne instalowanie: { $label }…
-task-reinstall-failed = Nie udało się zaktualizować: { $label }
-task-reinstalled = { $label } jest aktualny
-task-update-ask = Zaktualizować system? Retrobox i programy systemu zostaną zaktualizowane.
-task-updating = Aktualizowanie systemu…
-task-update-failed = Nie udało się zaktualizować systemu
-task-updated = System jest aktualny. Uruchom ponownie, aby użyć zmian.
-task-downloading = Pobieranie: { $label }…
-task-download-failed = Nie udało się pobrać: { $label }
-task-exit-status = Instalator zakończył działanie ze statusem { $status }.
-task-still-missing = Instalator zakończył działanie, ale brak { $path }.
-task-log = Dziennik: { $path }
 
 # the game's page, the time played (the menu's status line), the controls page
 info-developer = Producent

@@ -19,7 +19,6 @@ menu-save-quit = Opslaan en afsluiten
 # the power button and its page (sleep in games; restart and turn off
 # outside them), and the sliders
 menu-system = Systeem
-menu-update = Systeem bijwerken
 menu-standby = Slaapstand
 menu-reboot = Opnieuw opstarten
 menu-poweroff = Uitschakelen
@@ -71,26 +70,6 @@ osk-accents = Accenten
 # the emulator or content's name)
 help-scroll = SCROLLEN
 help-cancel = ANNULEREN
-task-yes = Ja
-task-no = Nee
-task-ok = OK
-task-ask = { $label } is niet geïnstalleerd. Nu installeren?
-task-installing = { $label } wordt geïnstalleerd…
-task-failed = { $label } kon niet worden geïnstalleerd
-task-done = { $label } is geïnstalleerd
-task-reinstall-ask = { $label } opnieuw installeren? Het wordt bijgewerkt.
-task-reinstalling = { $label } wordt opnieuw geïnstalleerd…
-task-reinstall-failed = { $label } kon niet worden bijgewerkt
-task-reinstalled = { $label } is up-to-date
-task-update-ask = Het systeem bijwerken? Retrobox en de programma's van het systeem worden bijgewerkt.
-task-updating = Systeem wordt bijgewerkt…
-task-update-failed = Het systeem kon niet worden bijgewerkt
-task-updated = Het systeem is bijgewerkt. Herstart om de wijzigingen te gebruiken.
-task-downloading = { $label } wordt gedownload…
-task-download-failed = { $label } kon niet worden gedownload
-task-exit-status = Het installatieprogramma eindigde met status { $status }.
-task-still-missing = Het installatieprogramma is klaar, maar { $path } ontbreekt.
-task-log = Logboek: { $path }
 
 # the game's page, the time played (the menu's status line), the controls page
 info-developer = Ontwikkelaar

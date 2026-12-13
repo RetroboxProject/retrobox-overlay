@@ -165,7 +165,6 @@ impl Icon {
             PowerAction::Standby => Self::Moon,
             PowerAction::Reboot => Self::RotateCw,
             PowerAction::PowerOff => Self::Power,
-            PowerAction::Update => Self::Download,
         }
     }
 

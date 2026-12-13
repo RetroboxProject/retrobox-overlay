@@ -140,15 +140,6 @@ not turn the machine off first). Toasts give way to them as to the menu, and the
 keep working. They go through systemd (`systemctl`) or, with another init, elogind
 (`loginctl`); with neither, there are no power options.
 
-*Update system* is there when the machine has Retrobox's system settings program
-(retrobox-system-settings: `[core] system_settings` of `retrobox.ini`, else
-`retrobox-system-settings` in the `PATH`) and it says it can (`update available`): a
-console. It opens the task screen, which asks first, then shows what the update prints as it
-goes (`<program> update run`: `retrobox-update` as root), and says when it is done or why it
-failed. On a Nintendo Switch with nx-debian's `/usr/bin/nxd-update` the update is that one,
-run with `pkexec`, whatever the system settings program says. An ordinary computer,
-without that program, is updated its own way, and the option is not there.
-
 On a Nintendo Switch running switchroot's Linux, the System page also has the
 performance profiles of its NVIDIA applet (*Console*, *Handheld*, *OC CPU*, *OC GPU*,
 *OC All*, *Perf All*, *Perf OC All*, as `nvpmodel`'s configuration names them), in games too,
@@ -206,17 +197,11 @@ log, and two notices for every unlock.
 
 ### Installing and downloading
 
-| Asking first | Installing |
-|---|---|
-| ![Asking to install PCSX2](docs/screenshots/task-question.webp) | ![PCSX2 being installed](docs/screenshots/task-install.webp) |
-
-When Retrobox needs something it has not got (the emulator a game needs, or the default theme,
-bezels and shaders before EmulationStation starts), it shows this screen over its background
-picture: a question in EmulationStation's style, then the installer's output in a terminal
-(white on black, at least 80 columns), with the menu's status line at the top right (the
-network, the battery, the time). What asks for something, such as sudo's password, gets
-the keyboard's keys, as in any terminal. Hold **L1+R1** (or **Ctrl+Shift**) while a game starts
-to be offered its emulator's installation again, to update it.
+The screen that installs emulators, downloads the default content and updates the system is no
+longer here: it is EmulationStation's own (`emulationstation --task`, and *Updates & downloads*
+in its menu for the system update), with the frontend's widgets. This program only tells the
+launcher whether to offer an emulator's installation again: hold **L1+R1** (or **Ctrl+Shift**)
+while a game starts (`retrobox-overlay --held`).
 
 ### Pad-to-keyboard mappings
 
@@ -283,7 +268,6 @@ flowchart LR
     es["EmulationStation"] -- "es-menu-theme.json<br/>game.xml" --> overlay
     inputd -- "hotkey held" --> overlay["retrobox-overlay --show<br/>the menu"]
     inputd -- "pad profile" --> uinput["virtual keyboard<br/>and mouse"]
-    core -- "missing emulator" --> task["retrobox-overlay --task<br/>install screen"]
 ```
 
 The package has two programs:
@@ -293,11 +277,10 @@ The package has two programs:
   controller's for as long as its Home/Guide is held, with a standalone emulator), opens the
   overlay when asked and, during a game, does the pad-to-keyboard mappings. It has no screen.
 * **`retrobox-overlay`**, everything with a screen, each a short-lived process: the menu
-  (`--show`, started by the daemon), the on-screen keyboard (`--osk`) and the install screen
-  (`--task`, started by the launcher).
+  (`--show`, started by the daemon), and the on-screen keyboard (`--osk`).
 
 It is a Retrobox **component**: [`component.ini`](component.ini) tells retrobox-core what it
-needs (core 0.8 and EmulationStation), what it provides (the `overlay`, `task-screen`,
+needs (core 0.8 and EmulationStation), what it provides (the `overlay`,
 `input-daemon`, `on-screen-keyboard` and `volume-toast` capabilities, the two commands), the
 service to run with EmulationStation (`retrobox-inputd`, through its systemd user unit when
 packaged) and its page of the settings window
@@ -352,20 +335,7 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
 </details>
 
 <details>
-<summary>Command line of the install screen</summary>
-
-    retrobox-overlay --task --label NAME --log FILE [--check FILE] [--background PNG]
-                     [--pad DEVICE]... [--lang CODE] [--download | --reinstall | --update]
-                     -- COMMAND [ARGUMENT]...
-
-`--check` is a file the command must leave (a command that works but leaves nothing has
-failed; the background, when not given, is Retrobox's `emusetup/background.png`, from
-`~/.config/retrobox`, `/etc/retrobox` or the install's `share/`); `--reinstall` offers to install again what is installed; `--update` asks whether to
-update the system (the System page's *Update system*); `--download` runs at once and closes
-when it works. Exit status: 0 done, 10 declined or cancelled, 11 failed (the output
-stays until closed), 12 no screen. The full output is saved in the log file. A selection made
-with the pointer is copied when it ends (Ctrl+Shift+C copies it or all the output, Ctrl+Shift+A
-selects it all), with `wl-copy`, `xclip` or `xsel`.
+<summary>Command line</summary>
 
 `retrobox-overlay --held` exits with 0 while a controller has L1 and R1 held, or a keyboard
 Ctrl and Shift: how the launcher is asked to offer an emulator's installation again.
@@ -384,8 +354,7 @@ Ctrl and Shift: how the launcher is asked to offer an emulator's installation ag
   tools it reads the system with), run at a lower CPU priority (nice 10): opening does a lot at
   once, which on a small machine (a Nintendo Switch) would otherwise take the cores from the
   game for a moment and make its audio stutter. A silent toast starts no sound player at all.
-* **No more frames than the screen shows.** The menu, the keyboard and the task screen (its
-  output scrolled or selected) draw a new frame only once the compositor has shown the last one
+* **No more frames than the screen shows.** The menu and the keyboard draw a new frame only once the compositor has shown the last one
   (its frame callback): a finger dragging the list moves more often than the screen refreshes,
   and every frame costs the game an upload. X11 tells
   nothing of the kind: there a window gets at most one frame per 60 Hz refresh, and only the rows
@@ -397,9 +366,7 @@ Ctrl and Shift: how the launcher is asked to offer an emulator's installation ag
   tiny-skia's general pipeline, several times slower; save state previews are scaled once, when
   the page opens; the menu draws over its last frame instead of a new one; and the frame goes
   to the compositor as it is drawn (`ABGR8888`) when it reads that format, with no per-pixel
-  conversion. The task screen draws its window and output box (rounded rectangles over most of
-  the screen) once per layout, and finds the cell under the pointer by arithmetic: its font is
-  fixed-width.
+  conversion.
 * **A game on standby has no game menu.** With EmulationStation's Home mode, while the
   frontend is the window in front of a running game (`home.json` says so), the overlay opens as it
   does with no game: only the system's menu (System page, sliders), none of the game's entries

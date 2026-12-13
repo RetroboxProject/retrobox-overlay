@@ -256,21 +256,6 @@ pub(super) struct StatusLine {
 }
 
 impl StatusLine {
-    /// From the theme's small text, at this screen's size (as the menu's).
-    pub(super) fn of_theme(theme: &MenuTheme, screen: (u32, u32)) -> Self {
-        let (width, height) = (screen.0 as f32, screen.1 as f32);
-        let scale = if theme.screen.height > 0 {
-            height / theme.screen.height as f32
-        } else {
-            1.0
-        };
-        Self::of_small(&Element::new(
-            &theme.text_small,
-            scale,
-            width.min(height) * FONT_SIZE_SMALL,
-        ))
-    }
-
     fn of_small(small: &Element) -> Self {
         Self {
             font: FontRef {

@@ -86,14 +86,14 @@ mod tests {
     #[test]
     fn the_options_then_the_actions_without_a_switch() {
         let translator = Translator::new("en");
-        let (page, does) = page(&translator, true, &[PowerAction::Update], None);
+        let (page, does) = page(&translator, true, &[PowerAction::Standby], None);
         assert_eq!(page.rows.len(), 2);
         assert_eq!(page.rows[0].label, "Power off…");
         assert_eq!(
             does,
             [
                 Some(PowerRow::Options),
-                Some(PowerRow::Action(PowerAction::Update))
+                Some(PowerRow::Action(PowerAction::Standby))
             ]
         );
     }

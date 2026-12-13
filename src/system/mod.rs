@@ -22,7 +22,6 @@ pub mod brightness;
 pub mod performance;
 pub mod power;
 pub mod status;
-pub mod update;
 
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};

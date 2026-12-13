@@ -11,14 +11,12 @@ use std::path::Path;
 
 use super::{installed, run};
 
-/// A power option (or the System page's update).
+/// A power option.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PowerAction {
     Standby,
     Reboot,
     PowerOff,
-    /// Update the system, in the task screen (see `update`).
-    Update,
 }
 
 impl PowerAction {
@@ -28,17 +26,15 @@ impl PowerAction {
             Self::Standby => "menu-standby",
             Self::Reboot => "menu-reboot",
             Self::PowerOff => "menu-poweroff",
-            Self::Update => "menu-update",
         }
     }
 
-    /// The verb of `systemctl` and `loginctl` (none for the update).
-    const fn verb(self) -> Option<&'static str> {
+    /// The verb of `systemctl` and `loginctl`.
+    const fn verb(self) -> &'static str {
         match self {
-            Self::Standby => Some("suspend"),
-            Self::Reboot => Some("reboot"),
-            Self::PowerOff => Some("poweroff"),
-            Self::Update => None,
+            Self::Standby => "suspend",
+            Self::Reboot => "reboot",
+            Self::PowerOff => "poweroff",
         }
     }
 }
@@ -91,10 +87,7 @@ fn offered(standby: bool) -> Vec<PowerAction> {
 
 /// Do it (once the overlay is gone).
 pub fn perform(action: PowerAction) {
-    let Some(verb) = action.verb() else {
-        super::update::start();
-        return;
-    };
+    let verb = action.verb();
     let Some(manager) = Manager::find() else {
         return;
     };

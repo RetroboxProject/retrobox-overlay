@@ -29,7 +29,6 @@ mod savestates;
 mod session;
 mod sound;
 mod system;
-mod task;
 mod theme;
 mod toast;
 mod trace;
@@ -72,9 +71,6 @@ Usage: retrobox-overlay [--show [--pad DEVICE]... | --osk | --demo] [--power]
                         [--sound select|back|scroll|none] [--seconds N]
        retrobox-overlay --toast break
        retrobox-overlay --volume up|down|mute
-       retrobox-overlay --task --label NAME --log FILE [--check FILE]
-                        [--background PNG] [--pad DEVICE]... [--lang CODE]
-                        [--download | --reinstall | --update] -- COMMAND [ARGUMENT]...
        retrobox-overlay --held
 
 Without a mode, asks the daemon to open or close the overlay, or shows the
@@ -110,21 +106,10 @@ directory) when no daemon runs; started again while open, it closes it.
   --version      print the version
   --help         print this help
 
-  --task         run an installer or a download full screen, over Retrobox's
-                 background, showing its output (and passing the keyboard to
-                 it): Retrobox runs it for the emulators and the content it
-                 needs. It asks whether to install NAME first, unless
-                 --download runs it at once (and closes when it works);
-                 --reinstall offers to install what is installed again;
-                 --update asks whether to update the system (the System
-                 page runs it, with the system settings program's update).
-                 Exit status: 0 done, 10 declined or cancelled, 11 failed,
-                 12 no screen. FILE is the file the installation leaves
-                 (checked after the command works), PNG the background
-                 (default: Retrobox's emusetup/background.png).
   --held         exit with status 0 if a controller has L1 and R1 held down,
                  or a keyboard Ctrl and Shift, else 1 (how a game's start
-                 asks for a reinstall)
+                 asks for a reinstall; the installer's screen is
+                 EmulationStation's, `emulationstation --task`)
 
 The game's manual (a PDF scraped by EmulationStation) is shown with
 poppler's pdftoppm and pdfinfo.
@@ -139,8 +124,7 @@ fn main() -> ExitCode {
     if !args.iter().any(|arg| arg == "--daemon") {
         lower_priority();
     }
-    // before anything else looks at the arguments: those of a task's command
-    // come after its own and are none of the overlay's
+    // before anything else looks at the arguments
     match args.first().map(String::as_str) {
         Some("--held") => {
             return if held::reinstall_held() {
@@ -149,7 +133,6 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             };
         }
-        Some("--task") => return run_task(&args),
         Some("--toast") => return run_toast(&args[1..]),
         Some("--volume") => return run_volume(&args[1..]),
         _ => {}
@@ -247,111 +230,6 @@ fn run_daemon() -> ExitCode {
     let err = std::process::Command::new(&daemon).exec();
     eprintln!("retrobox-overlay: cannot run {}: {err}", daemon.display());
     ExitCode::FAILURE
-}
-
-/// `--task`: the task screen, in a process of its own (see `task`).
-fn run_task(args: &[String]) -> ExitCode {
-    let options = match task::Options::parse(args) {
-        Ok(options) => options,
-        Err(err) => {
-            eprintln!("retrobox-overlay --task: {err}");
-            return ExitCode::from(2);
-        }
-    };
-    let log = logging::init("overlay-task.log");
-    block_usr1();
-    ExitCode::from(match task_screen(options, log.as_ref()) {
-        Ok(status) => status,
-        Err(err) => {
-            log::error!("{err:#}");
-            task::EXIT_UNAVAILABLE
-        }
-    })
-}
-
-/// Show the task screen until it is done: the exit status.
-fn task_screen(options: task::Options, log: Option<&std::fs::File>) -> Result<u8> {
-    let runtime_dir = paths::runtime_dir();
-    let _lock = match instance::acquire_named(&runtime_dir, task::LOCK_FILE)? {
-        Instance::First(lock) => lock,
-        Instance::Running(_) => anyhow::bail!("another task screen is running"),
-    };
-    if let Some(log) = log {
-        log.set_len(0).ok();
-    }
-    let theme = MenuTheme::load_or_kept(
-        &runtime_dir.join("es-menu-theme.json"),
-        &paths::kept_menu_theme(),
-    );
-    let config = Config::load(&paths::config_dirs());
-    let mut options = options;
-    if options.background.is_none() {
-        options.background = paths::layered_file(task::BACKGROUND);
-    }
-    let language = options
-        .language
-        .clone()
-        .filter(|language| !language.is_empty())
-        .unwrap_or_else(|| i18n::preferred_language(&theme.language));
-    let translator = Translator::new(&language);
-    let fonts = theme_fonts(&theme, &language);
-    let new_pads = open_task_pads_later(&options.pads, theme.invert_buttons);
-    // the status line's time, short, as the menu's small clock
-    let small_clock = Some(small_clock_format(&config, &translator, theme.clock12h));
-    let battery_percent = config.system.battery_percent;
-    let (outcome, _, _) = app::run(Content {
-        config,
-        theme,
-        fonts,
-        title: String::new(),
-        subtitle: String::new(),
-        emblem: None,
-        items: Vec::new(),
-        buttons: Vec::new(),
-        power: Vec::new(),
-        power_options: PowerOptions::None,
-        performance: None,
-        clock_formats: (String::new(), String::new()),
-        locale: translator.locale(),
-        pads: Vec::new(),
-        new_pads: Some(new_pads),
-        emulator: Emulator::none(),
-        states: None,
-        manual: None,
-        info: None,
-        mappings: Vec::new(),
-        cheevos: None,
-        play: None,
-        translator,
-        launched: std::time::Instant::now(),
-        small_clock,
-        battery_percent,
-        take_keyboard: true,
-        osk: false,
-        controls: None,
-        screens: system::brightness::Screens::scan(),
-        task: Some(options),
-        toast: None,
-        toast_feed: None,
-    })?;
-    Ok(match outcome {
-        Outcome::Task(status) => status,
-        _ => task::EXIT_DECLINED,
-    })
-}
-
-/// The controllers of the task screen: those it was told, else every one.
-fn open_task_pads_later(
-    paths: &[PathBuf],
-    swap_confirm: bool,
-) -> calloop::channel::Channel<Vec<Pad>> {
-    let (sender, channel) = calloop::channel::channel();
-    let paths = paths.to_vec();
-    std::thread::spawn(move || {
-        let pads = input::open_pads(&paths, true, swap_confirm, false);
-        sender.send(pads).ok();
-    });
-    channel
 }
 
 /// `--toast ...`: a toast over whatever runs, for a few seconds (see
@@ -500,7 +378,6 @@ fn show_toast(
         osk: false,
         controls: None,
         screens: system::brightness::Screens::default(),
-        task: None,
         toast: Some(toast),
         toast_feed: feed,
     })?;
@@ -645,7 +522,6 @@ fn run(
         osk,
         controls: Some(controls),
         screens,
-        task: None,
         toast: None,
         toast_feed: None,
     })?;
@@ -687,7 +563,7 @@ fn after(outcome: Outcome, emulator: &Emulator, saves: Option<&SaveStates>, demo
         }
         Outcome::Overlay => open_overlay(),
         Outcome::Request(request) => emulator.back_to_game(request),
-        Outcome::Back | Outcome::Task(_) => {}
+        Outcome::Back => {}
     }
 }
 
@@ -857,25 +733,19 @@ fn small_clock_format(config: &Config, translator: &Translator, clock12h: bool) 
 }
 
 /// What the System page offers besides the power options (nothing over
-/// the on-screen keyboard or in the power options' popup): updating the
-/// system (outside games, where the machine's system settings program can),
-/// and a Nintendo Switch's performance profiles (they tell the menu through
+/// the on-screen keyboard or in the power options' popup): a Nintendo
+/// Switch's performance profiles (they tell the menu through
 /// `sender` when they change).
 fn power_page(
     config: &Config,
-    in_game: bool,
     none: bool,
     sender: calloop::channel::Sender<system::Msg>,
 ) -> (Vec<power::PowerAction>, Option<Performance>) {
     if none {
         return (Vec::new(), None);
     }
-    let mut actions = Vec::new();
-    if !in_game && system::update::available() {
-        actions.push(power::PowerAction::Update);
-    }
     (
-        actions,
+        Vec::new(),
         Performance::find(config.system.performance, sender),
     )
 }
@@ -947,7 +817,7 @@ fn entries(
             performance: None,
         });
     }
-    let (power, performance) = power_page(config, game.is_some(), osk, sender);
+    let (power, performance) = power_page(config, osk, sender);
     let power_options = if options.is_empty() || osk {
         PowerOptions::None
     } else {

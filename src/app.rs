@@ -105,12 +105,10 @@ use retrobox_input::{es_settings, launch, paths};
 mod achievements_view;
 mod display;
 mod manual_view;
-mod task_view;
 mod toast_view;
 
 use display::{Display, FRAME_WAIT, Piece, Spec, Sub, SurfaceId, X11};
 use manual_view::ManualState;
-use task_view::TaskView;
 
 const FRAME: Duration = Duration::from_millis(16);
 /// How long a controller direction is held before it repeats, and how often
@@ -166,8 +164,6 @@ pub enum Outcome {
     /// The on-screen keyboard's overlay key: the overlay opens once the
     /// keyboard is gone.
     Overlay,
-    /// The task screen is done: the process exits with this status.
-    Task(u8),
 }
 
 impl Outcome {
@@ -201,7 +197,7 @@ pub struct Content {
     pub items: Vec<MenuItem>,
     /// The round buttons under the entries (continue, quit, System).
     pub buttons: Vec<MenuItem>,
-    /// What the System page offers besides the power options (the update).
+    /// What the System page offers besides the power options.
     pub power: Vec<PowerAction>,
     /// Where the power options (sleep, restart, turn off) are.
     pub power_options: PowerOptions,
@@ -239,8 +235,6 @@ pub struct Content {
     pub take_keyboard: bool,
     /// Show the on-screen keyboard instead of the menu.
     pub osk: bool,
-    /// Show the task screen (an installer or a download) instead of the menu.
-    pub task: Option<crate::task::Options>,
     /// A toast instead of the menu (`--toast`).
     pub toast: Option<Toast>,
     /// Where the volume keys' presses after the first one come from, for
@@ -253,7 +247,7 @@ pub struct Content {
     pub screens: Screens,
 }
 
-/// Redraws of the panel, the keyboard and the task screen put off while
+/// Redraws of the panel and the keyboard put off while
 /// the compositor has not shown their last frame yet: a finger dragging
 /// the list (or selecting the output) moves more often than the screen
 /// refreshes, and every buffer drawn costs the game under the overlay an
@@ -263,7 +257,6 @@ pub struct Content {
 struct Late {
     panel: bool,
     osk: bool,
-    task: bool,
     /// The timer that draws them anyway, while it is set.
     timer: Option<RegistrationToken>,
 }
@@ -338,8 +331,6 @@ struct State {
     /// The menu's help prompts, on the dim.
     menu_help: Option<Sub>,
     manual: ManualState,
-    /// The task screen, instead of everything else.
-    task: Option<TaskView>,
     /// The toast mode's card.
     toast: Option<toast_view::Shown>,
     /// The controller direction held, repeating like a held key.
@@ -468,15 +459,6 @@ enum ListKind {
     Power,
 }
 
-/// The task screen, when that is what to show: nothing else may get the
-/// keys while an installer asks for a password.
-fn start_task(content: &mut Content, display: &mut Display) -> Option<TaskView> {
-    let task = content.task.take().map(TaskView::new)?;
-    content.take_keyboard = true;
-    display.take_whole_keyboard();
-    Some(task)
-}
-
 /// What closes the overlay from outside: SIGUSR1 (the overlay started
 /// again: the hotkey, a keyboard shortcut), being stopped, and (the menu,
 /// when `launch`) a game starting or ending.
@@ -574,20 +556,13 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
     }
     let toast = toast_view::card(&mut content, &display)?;
 
-    watch_closers(&handle, content.task.is_none())?;
+    watch_closers(&handle, true)?;
 
     wait_for_pads(&handle, content.new_pads.take())?;
 
-    let task = start_task(&mut content, &mut display);
-
     // the dim comes first: its size is the screen's, which the rest is sized from
-    // (the task screen is drawn on it: on Wayland it is what gets the keys)
     // (the toast is drawn on it too, sized to the card)
-    let dim = display.create_piece(dim_spec(
-        toast.as_ref(),
-        content.config.side,
-        task.is_some(),
-    ));
+    let dim = display.create_piece(dim_spec(toast.as_ref(), content.config.side));
     if let Some(window) = dim.x11_window()
         && content.take_keyboard
     {
@@ -610,7 +585,6 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
         help: None,
         menu_help: None,
         manual: ManualState::default(),
-        task,
         toast,
         repeat: None,
         quit_hold: None,
@@ -645,11 +619,7 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
             .dispatch(None, &mut state)
             .context("event loop error")?;
     }
-    let outcome = match (state.outcome, &state.task) {
-        // stopped (a signal, the compositor closing it): the screen's own answer
-        (Some(Outcome::Back) | None, Some(task)) => Outcome::Task(task.quit_status()),
-        (outcome, _) => outcome.unwrap_or(Outcome::Back),
-    };
+    let outcome = state.outcome.unwrap_or(Outcome::Back);
     state.slide_out(&mut event_loop);
     // what is still to be typed goes out before the keyboard is gone
     drop(state.typist.take());
@@ -827,10 +797,6 @@ impl State {
     /// The dim: translucent black over the whole output, drawn straight into
     /// the buffer (no pixmap: it can be a 4K screen).
     fn draw_dim(&mut self) {
-        if self.task.is_some() {
-            self.draw_task();
-            return;
-        }
         if self.toast.is_some() {
             self.draw_toast();
             return;
@@ -857,10 +823,6 @@ impl State {
     /// Once the output size is known: create the panel and the clock.
     fn create_pieces(&mut self) {
         let (width, height) = self.dim.size;
-        if self.task.is_some() {
-            self.create_task();
-            return;
-        }
         if self.toast.is_some() {
             self.start_toast();
             return;
@@ -1228,11 +1190,7 @@ impl State {
                     trace!("timeout", "piece=osk");
                     state.draw_osk();
                 }
-                if state.late.task {
-                    trace!("timeout", "piece=task");
-                    state.draw_task();
-                }
-                if state.late.panel || state.late.osk || state.late.task {
+                if state.late.panel || state.late.osk {
                     TimeoutAction::ToDuration(state.late_wait())
                 } else {
                     state.late.timer = None;
@@ -1252,7 +1210,6 @@ impl State {
         [
             wait(self.late.panel, self.panel.as_ref().map(|(_, piece)| piece)),
             wait(self.late.osk, self.osk.as_ref().map(|(_, piece)| piece)),
-            wait(self.late.task, Some(&self.dim)),
         ]
         .into_iter()
         .flatten()
@@ -2092,8 +2049,7 @@ impl State {
     /// except in the pages (the slots, the audio devices) and the manual.
     fn stick_active(&self) -> bool {
         self.osk.is_some()
-            || (self.task.is_none()
-                && !self.manual_is_open()
+            || (!self.manual_is_open()
                 && self.stick_volume
                 && self
                     .panel
@@ -2125,10 +2081,6 @@ impl State {
             } else if input.pressed {
                 self.stop_quit_hold();
             }
-            return;
-        }
-        if self.task.is_some() {
-            self.task_input(input);
             return;
         }
         if self.manual_is_open() {
@@ -2395,15 +2347,14 @@ const fn osk_margin(top: bool, margin: i32) -> [i32; 4] {
     }
 }
 
-/// Where the dim goes: over the whole screen, taking the keyboard for the
-/// task screen; a toast's card instead, in its place.
-fn dim_spec(toast: Option<&toast_view::Shown>, side: Side, task: bool) -> Spec {
+/// Where the dim goes: over the whole screen; a toast's card instead, in its place.
+fn dim_spec(toast: Option<&toast_view::Shown>, side: Side) -> Spec {
     toast.map_or(
         Spec {
             anchor: Anchor::all(),
             size: (0, 0),
             margin: [0; 4],
-            keyboard: task,
+            keyboard: false,
             fade: true,
         },
         |card| toast_view::spec(card, side),
@@ -2497,11 +2448,6 @@ impl State {
     /// Another window took the keyboard (Alt+Tab, a click elsewhere): get
     /// out of the way.
     fn focus_out(&mut self) {
-        if self.task_is_open() {
-            // an installation goes on whoever has the keyboard
-            self.focused = false;
-            return;
-        }
         if self.focused && self.outcome.is_none() {
             log::info!("keyboard focus lost: closing");
             self.outcome = Some(Outcome::Back);
@@ -2538,10 +2484,6 @@ impl State {
     /// Hovering an entry highlights it, a click opens it; a click anywhere else
     /// (or the right button) closes the overlay; the wheel moves the selection.
     fn pointer(&mut self, event: &PointerInput) {
-        if self.task.is_some() {
-            self.task_pointer(event);
-            return;
-        }
         if self.osk.is_some() {
             self.osk_pointer(event);
             return;
@@ -2702,17 +2644,6 @@ impl State {
         }
     }
 
-    /// A volume key of the keyboard on X11, with the task screen open: the volume changes.
-    fn x11_volume_key(&mut self, keycode: u8, pressed: bool) {
-        if let Some(nav) = x11_key_nav(keycode).filter(|&nav| volume_key(nav).is_some()) {
-            self.input(if pressed {
-                Input::press(nav)
-            } else {
-                Input::release(nav)
-            });
-        }
-    }
-
     fn x11_events(&mut self) {
         let Some(conn) = self.display.x11().map(|x11| Rc::clone(&x11.conn)) else {
             return;
@@ -2738,17 +2669,6 @@ impl State {
         };
         match event {
             XEvent::Expose(event) if event.count == 0 => self.x11_expose(event.window),
-            // (the task screen takes the keyboard: the volume keys, which it would not pass on to
-            // the session's bindings, are handled here, and the key still goes to the terminal's
-            // keyboard state)
-            XEvent::KeyPress(event) if self.task.is_some() => {
-                self.x11_volume_key(event.detail, true);
-                self.x11_task_key(event.detail, event.state, true);
-            }
-            XEvent::KeyRelease(event) if self.task.is_some() => {
-                self.x11_volume_key(event.detail, false);
-                self.x11_task_key(event.detail, event.state, false);
-            }
             XEvent::KeyPress(event) => {
                 if let Some(nav) = x11_key_nav(event.detail) {
                     self.key_press(nav);
@@ -2949,14 +2869,6 @@ impl KeyboardHandler for State {
         event: KeyEvent,
     ) {
         log::debug!("key {:?}", event.keysym);
-        if self.task.is_some() {
-            // the volume keys work in the task screen too
-            if let Some(nav) = key_nav(event.keysym).filter(|&nav| volume_key(nav).is_some()) {
-                self.key_press(nav);
-            }
-            self.wayland_task_key(&event);
-            return;
-        }
         if let Some(nav) = key_nav(event.keysym) {
             self.key_press(nav);
         }
@@ -2970,13 +2882,6 @@ impl KeyboardHandler for State {
         _: u32,
         event: KeyEvent,
     ) {
-        if self.task.is_some() {
-            if let Some(nav) = key_nav(event.keysym).filter(|&nav| volume_key(nav).is_some()) {
-                self.key_repeat(nav);
-            }
-            self.wayland_task_key(&event);
-            return;
-        }
         if let Some(nav) = key_nav(event.keysym) {
             self.key_repeat(nav);
         }
@@ -3019,13 +2924,10 @@ impl KeyboardHandler for State {
         _: &QueueHandle<Self>,
         _: &wl_keyboard::WlKeyboard,
         _: u32,
-        modifiers: Modifiers,
+        _: Modifiers,
         _: RawModifiers,
         _: u32,
     ) {
-        if let Some(task) = self.task.as_mut() {
-            task.set_modifiers(modifiers.ctrl, modifiers.shift);
-        }
     }
 }
 
@@ -3337,10 +3239,7 @@ impl CompositorHandler for State {
         {
             done("clock", piece.frame_done(), false);
         } else if self.dim.is(&surface) {
-            done("dim", self.dim.frame_done(), self.late.task);
-            if self.late.task {
-                self.draw_task();
-            }
+            done("dim", self.dim.frame_done(), false);
         }
     }
     fn surface_enter(
