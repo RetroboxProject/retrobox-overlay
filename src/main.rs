@@ -57,7 +57,7 @@ use crate::ui::panel::{MenuAction, MenuItem};
 use crate::ui::states::StatesMenu;
 use crate::ui::text::Fonts;
 use retrobox_input::instance::{self, Instance};
-use retrobox_input::{held, launch, logging, paths, probe};
+use retrobox_input::{launch, logging, paths, probe};
 
 /// How much lower the overlay's CPU priority is than the game's.
 const NICENESS: i32 = 10;
@@ -71,7 +71,6 @@ Usage: retrobox-overlay [--show [--pad DEVICE]... | --osk | --demo] [--power]
                         [--sound select|back|scroll|none] [--seconds N]
        retrobox-overlay --toast break
        retrobox-overlay --volume up|down|mute
-       retrobox-overlay --held
 
 Without a mode, asks the daemon to open or close the overlay, or shows the
 overlay over the running game itself (see session.json in Retrobox's runtime
@@ -106,11 +105,6 @@ directory) when no daemon runs; started again while open, it closes it.
   --version      print the version
   --help         print this help
 
-  --held         exit with status 0 if a controller has L1 and R1 held down,
-                 or a keyboard Ctrl and Shift, else 1 (how a game's start
-                 asks for a reinstall; the installer's screen is
-                 EmulationStation's, `emulationstation --task`)
-
 The game's manual (a PDF scraped by EmulationStation) is shown with
 poppler's pdftoppm and pdfinfo.
 
@@ -126,13 +120,6 @@ fn main() -> ExitCode {
     }
     // before anything else looks at the arguments
     match args.first().map(String::as_str) {
-        Some("--held") => {
-            return if held::reinstall_held() {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            };
-        }
         Some("--toast") => return run_toast(&args[1..]),
         Some("--volume") => return run_volume(&args[1..]),
         _ => {}

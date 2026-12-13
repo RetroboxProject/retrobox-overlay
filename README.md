@@ -150,7 +150,7 @@ the chip's `/etc/nvpmodel/nvpmodel_t210.conf` or `nvpmodel_t210b01.conf`), and a
 without a password. The profile stays after a restart, as with the applet.
 
 The menu stays away while a game is starting or ending: it does not open from the moment a
-game is chosen until its emulator runs (an emulator to install still gets its install screen),
+game is chosen until its emulator runs,
 nor from the moment the game is quit until the launcher is done, and closes if it was open.
 
 ### On-screen keyboard
@@ -194,14 +194,6 @@ Achievements are not toasts: RetroArch, PCSX2, Dolphin and Flycast announce unlo
 as soon as they happen, with the badge. Showing them
 here would mean polling RetroAchievements (late, and rate-limited) or reading each emulator's
 log, and two notices for every unlock.
-
-### Installing and downloading
-
-The screen that installs emulators, downloads the default content and updates the system is no
-longer here: it is EmulationStation's own (`emulationstation --task`, and *Updates & downloads*
-in its menu for the system update), with the frontend's widgets. This program only tells the
-launcher whether to offer an emulator's installation again: hold **L1+R1** (or **Ctrl+Shift**)
-while a game starts (`retrobox-overlay --held`).
 
 ### Pad-to-keyboard mappings
 
@@ -331,14 +323,6 @@ seconds on kernels without them), so a Retrobox that crashed never leaves it beh
 `retrobox-overlay --daemon`, what older launchers run, starts `retrobox-inputd` too.
 `retrobox-overlay` started on its own asks the daemon to open or close the overlay (SIGUSR1);
 only one overlay or keyboard runs at a time (`overlay.lock`), and a second start closes it.
-
-</details>
-
-<details>
-<summary>Command line</summary>
-
-`retrobox-overlay --held` exits with 0 while a controller has L1 and R1 held, or a keyboard
-Ctrl and Shift: how the launcher is asked to offer an emulator's installation again.
 
 </details>
 
