@@ -240,7 +240,7 @@ with gamepadly's additions, read exactly as gamepadly read them: this replaces g
 Buttons follow each controller's `es_input.cfg` entry; EmulationStation's *Switch confirm &
 cancel buttons* swaps the south and east buttons, as in ES. The hotkey opens the menu when it is held down alone for 0.6 s, on every controller: where
 its `es_input.cfg` entry gives it an input of its own (Home/Guide), and where it is Select, which
-belongs to the game. A tap on Home/Guide (let go within 300 ms) goes to EmulationStation's Home
+belongs to the game. A tap on Home/Guide (let go before the 0.6 s of the hold) goes to EmulationStation's Home
 screen instead, and Hotkey+A and Hotkey+B are Retrobox's too (Home and Now playing, see
 retrobox-core). Pressing anything else (or pushing a stick) while the hotkey is down makes that
 press no hold, so its other combinations never open the menu.

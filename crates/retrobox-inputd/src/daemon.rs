@@ -10,7 +10,7 @@
 //!   any controller: where it is a button of its own (Home/Guide, an input
 //!   no other name has in `es_input.cfg`) and where it is one the game uses
 //!   too (Select, on controllers without one of their own). A tap on a
-//!   dedicated hotkey (let go within `TAP_MAX`, see `retrobox_input::press`)
+//!   dedicated hotkey (let go before the hold opens the overlay)
 //!   does not open it: it brings EmulationStation's Home screen to the
 //!   front (`retrobox-home --section home`) while a game runs behind it;
 //! * Ctrl+Shift+O (or Shift+F7, where the function keys need Fn) is pressed on
@@ -70,7 +70,6 @@ use retrobox_input::es_input::{self, Layout};
 use retrobox_input::instance::{self, Instance};
 use retrobox_input::launch;
 use retrobox_input::paths;
-use retrobox_input::press::TAP_MAX;
 use retrobox_input::probe::{self, Found, Kind};
 
 use crate::mapper::{self, Mapper};
@@ -110,7 +109,7 @@ struct Hold {
     held: HashSet<KeyCode>,
     /// When the hotkey went down alone, with nothing else since: held for
     /// `HOLD` it opens the overlay, and a dedicated one let go within
-    /// `TAP_MAX` is a tap.
+    /// `HOLD` is a tap.
     pending: Option<Instant>,
     /// Something was pressed with the hotkey (one of its shortcuts), or the
     /// overlay just closed: it does not count until every button is up.
@@ -201,7 +200,7 @@ impl Hold {
                 self.blocked = false;
             }
             return self.dedicated
-                && since.is_some_and(|since| now.saturating_duration_since(since) <= TAP_MAX);
+                && since.is_some_and(|since| now.saturating_duration_since(since) < HOLD);
         }
         self.held.insert(code);
         let alone = self.held.len() == 1;
@@ -1050,13 +1049,13 @@ mod tests {
     }
 
     #[test]
-    fn a_long_press_on_the_hotkey_is_no_tap() {
+    fn a_press_as_long_as_the_hold_is_no_tap() {
         let (mode, now) = (KeyCode::BTN_MODE, Instant::now());
         let mut pad = hold(mode, true);
         assert!(!pad.button(mode, true, now));
-        assert!(pad.button(mode, false, now + TAP_MAX));
+        assert!(pad.button(mode, false, now + HOLD / 2), "before the hold");
         assert!(!pad.button(mode, true, now));
-        assert!(!pad.button(mode, false, now + TAP_MAX * 2));
+        assert!(!pad.button(mode, false, now + HOLD * 2));
     }
 
     #[test]
