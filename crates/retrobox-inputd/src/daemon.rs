@@ -834,11 +834,19 @@ impl State {
             .runtime_dir
             .join(retrobox_input::home::HOME_FILE)
             .exists()
-            || retrobox_input::home::es_in_front(&self.runtime_dir)
         {
+            log::info!("hotkey tap: no frontend in its Home mode, nothing to bring");
             return;
         }
-        match Command::new("retrobox-home")
+        if retrobox_input::home::es_in_front(&self.runtime_dir) {
+            log::info!("hotkey tap: the frontend is already in front");
+            return;
+        }
+        // the service's PATH is a minimal one: the command is looked for in
+        // Retrobox's own directories first
+        let command = paths::retrobox_command("retrobox-home");
+        log::info!("hotkey tap: running {}", command.display());
+        match Command::new(command)
             .args(["--section", "home"])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
