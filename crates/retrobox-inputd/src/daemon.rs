@@ -6,21 +6,19 @@
 //! the hotkey's shield, see `shield`) and opens
 //! the overlay (`retrobox-overlay --show`, a process of its own), when
 //!
-//! * the hotkey is tapped alone (let go within `TAP_MAX`, see
-//!   `retrobox_input::press`), on controllers where it is a button of its
-//!   own (Home/Guide): `es_input.cfg` gives it an input no other name has;
-//! * A (Nintendo's A, the east button) is pressed while the hotkey is held,
-//!   on controllers where the hotkey is a button the game uses too (Select,
-//!   on controllers without one of their own), which never taps: Hotkey+A
-//!   opens it at once. A controller EmulationStation does not know gets
-//!   both (Select+A, and its Home/Guide's tap, should it have one). Hotkey+B
-//!   is RetroArch's menu, on every controller;
+//! * the hotkey is held down alone for `HOLD` (as Home is on a Switch), on
+//!   any controller: where it is a button of its own (Home/Guide, an input
+//!   no other name has in `es_input.cfg`) and where it is one the game uses
+//!   too (Select, on controllers without one of their own). A tap on a
+//!   dedicated hotkey (let go within `TAP_MAX`, see `retrobox_input::press`)
+//!   does not open it: it brings EmulationStation's Home screen to the
+//!   front (`retrobox-home --section home`) while a game runs behind it;
 //! * Ctrl+Shift+O (or Shift+F7, where the function keys need Fn) is pressed on
 //!   a keyboard.
 //!
 //! Any other button, the d-pad, a stick or a trigger pushed while the hotkey
-//! is down makes that press no tap, and blocks Hotkey+A until everything is
-//! released again, so the hotkey's own combinations (Hotkey+Start...) and the
+//! is down makes that press no hold nor tap, and blocks the next one until
+//! everything is released again, so the hotkey's own combinations (Hotkey+Start...) and the
 //! hotkey held to move the mouse with a stick never open the overlay by
 //! surprise.
 //!
@@ -84,6 +82,10 @@ const INPUT_DIR: &str = "/dev/input";
 /// Two triggers closer than this are one: a controller seen twice (Steam
 /// Input's virtual pad next to the real one) must not open and close at once.
 const DEBOUNCE: Duration = Duration::from_millis(500);
+/// How long the hotkey is held alone to open the overlay.
+const HOLD: Duration = Duration::from_millis(600);
+/// A timer may fire a little early: this much is forgiven.
+const SLACK: Duration = Duration::from_millis(20);
 /// Fraction of an axis' half range past which a stick counts as pushed.
 const STICK_THRESHOLD: f32 = 0.5;
 /// Fraction of its range past which an axis is not at rest (the shield
@@ -102,21 +104,16 @@ struct Hold {
     /// Its code, as the controller sends it.
     hotkey: KeyCode,
     /// It is a button of its own (Home/Guide), not one the game uses too:
-    /// its tap opens the overlay, and the shield follows it.
+    /// its tap goes Home, and the shield follows it.
     dedicated: bool,
-    /// A hotkey that is a game's button (Select) and the button that opens
-    /// the overlay with it held (A, Nintendo's east button), as the
-    /// controller sends them: where the hotkey is not one of its own, and
-    /// on a controller EmulationStation does not know (its Home/Guide,
-    /// if it has one, may never come).
-    chord: Option<(KeyCode, KeyCode)>,
     /// The buttons down (gamepad buttons and the hotkey).
     held: HashSet<KeyCode>,
-    /// When the dedicated hotkey went down alone, with nothing else since:
-    /// let go within `TAP_MAX`, it is a tap.
-    tapping: Option<Instant>,
+    /// When the hotkey went down alone, with nothing else since: held for
+    /// `HOLD` it opens the overlay, and a dedicated one let go within
+    /// `TAP_MAX` is a tap.
+    pending: Option<Instant>,
     /// Something was pressed with the hotkey (one of its shortcuts), or the
-    /// overlay just closed: Hotkey+A does not count until every button is up.
+    /// overlay just closed: it does not count until every button is up.
     blocked: bool,
     /// Axis -> (centre, half range)
     axes: HashMap<AbsoluteAxisCode, (i32, i32)>,
@@ -157,11 +154,6 @@ impl Hold {
             };
             (hotkey, guide)
         });
-        self.chord = match layout {
-            Some(_) if self.dedicated => None,
-            Some(layout) => Some((self.hotkey, layout.button("a").unwrap_or(KeyCode::BTN_EAST))),
-            None => Some((KeyCode::BTN_SELECT, KeyCode::BTN_EAST)),
-        };
         self.resync(device);
     }
 
@@ -170,9 +162,8 @@ impl Hold {
             layout: None,
             hotkey,
             dedicated,
-            chord: (!dedicated).then_some((hotkey, KeyCode::BTN_EAST)),
             held: HashSet::new(),
-            tapping: None,
+            pending: None,
             blocked: false,
             axes,
             shield: Shield::default(),
@@ -181,19 +172,7 @@ impl Hold {
 
     /// Whether `code` is one of the buttons followed here.
     fn follows(&self, code: KeyCode) -> bool {
-        code == self.hotkey
-            || self
-                .chord
-                .is_some_and(|(hotkey, button)| code == hotkey || code == button)
-            || is_pad_button(code)
-    }
-
-    /// Whether a hotkey is down (the tapping one, or the chord's).
-    fn hotkey_held(&self) -> bool {
-        self.held.contains(&self.hotkey)
-            || self
-                .chord
-                .is_some_and(|(hotkey, _)| self.held.contains(&hotkey))
+        code == self.hotkey || is_pad_button(code)
     }
 
     /// Read the buttons down from the kernel (after the overlay had the
@@ -204,47 +183,54 @@ impl Hold {
             .map(|keys| keys.iter().filter(|key| self.follows(*key)).collect())
             .unwrap_or_default();
         self.blocked = !self.held.is_empty();
-        self.tapping = None;
+        self.pending = None;
     }
 
-    /// A button went down or up, `now`: whether that opens (or closes) the
-    /// overlay.
+    /// A button went down or up, `now`: whether that is a tap on the
+    /// dedicated hotkey. When the hotkey goes down alone, `pending` says so
+    /// (the hold is timed by `due`).
     fn button(&mut self, code: KeyCode, pressed: bool, now: Instant) -> bool {
         if !pressed {
             self.held.remove(&code);
-            let tapped = code == self.hotkey
-                && self
-                    .tapping
-                    .take()
-                    .is_some_and(|since| now.saturating_duration_since(since) <= TAP_MAX);
+            let since = if code == self.hotkey {
+                self.pending.take()
+            } else {
+                None
+            };
             if self.held.is_empty() {
                 self.blocked = false;
             }
-            return tapped;
+            return self.dedicated
+                && since.is_some_and(|since| now.saturating_duration_since(since) <= TAP_MAX);
         }
         self.held.insert(code);
         let alone = self.held.len() == 1;
-        self.tapping =
-            (self.dedicated && alone && code == self.hotkey && !self.blocked).then_some(now);
-        if alone || !self.hotkey_held() {
-            return false;
+        self.pending = (alone && code == self.hotkey && !self.blocked).then_some(now);
+        if !alone && self.held.contains(&self.hotkey) {
+            // one of the hotkey's own shortcuts: nothing more until all is up
+            self.blocked = true;
         }
-        // with a hotkey down: Hotkey+A (A pressed last, see `chord`), or a
-        // shortcut of its own; either way nothing more until all is up
-        let opens = !self.blocked
-            && self.held.len() == 2
-            && self
-                .chord
-                .is_some_and(|(hotkey, button)| code == button && self.held.contains(&hotkey));
-        self.blocked = true;
-        opens
+        false
+    }
+
+    /// Whether the hotkey has been held alone for `HOLD` by `now`: it opens
+    /// the overlay (once; the hotkey is blocked until it is let go).
+    fn due(&mut self, now: Instant) -> bool {
+        let held = self
+            .pending
+            .is_some_and(|since| now.saturating_duration_since(since) + SLACK >= HOLD);
+        if held {
+            self.pending = None;
+            self.blocked = true;
+        }
+        held
     }
 
     /// A stick, the d-pad's hat or a trigger moved: pushed far enough while
     /// the hotkey is down alone, that press is no tap.
     fn moved(&mut self, axis: AbsoluteAxisCode, value: i32) {
-        if self.tapping.is_some() && self.pushed(axis, value) {
-            self.tapping = None;
+        if self.pending.is_some() && self.pushed(axis, value) {
+            self.pending = None;
             self.blocked = true;
         }
     }
@@ -640,8 +626,9 @@ impl State {
             path.display(),
             device.name().unwrap_or("?"),
             match &watched {
-                Watched::Pad(hold) if hold.dedicated => "controller, its hotkey opens",
-                Watched::Pad(_) => "controller, hotkey is a game button: Hotkey+A opens",
+                Watched::Pad(hold) if hold.dedicated =>
+                    "controller, its hotkey held opens, tapped goes Home",
+                Watched::Pad(_) => "controller, hotkey is a game button: held opens",
                 Watched::Keyboard(_) => "keyboard",
             }
         );
@@ -796,7 +783,8 @@ impl State {
         else {
             return;
         };
-        let opens = hold.button(code, pressed, Instant::now());
+        let tapped = hold.button(code, pressed, Instant::now());
+        let held_down = code == hold.hotkey && pressed && hold.pending.is_some();
         if code == hold.hotkey && !pressed {
             hold.shield.lower(device, hold.hotkey, true);
         } else if code == hold.hotkey
@@ -807,13 +795,64 @@ impl State {
         {
             hold.shield.raise(device);
         }
-        if opens {
-            log::info!(
-                "{} on {}",
-                if pressed { "Hotkey+A" } else { "hotkey" },
-                path.display()
-            );
+        if tapped {
+            log::info!("hotkey tapped on {}: Home", path.display());
+            self.go_home();
+        }
+        if held_down {
+            // the overlay opens when the hotkey has been down for HOLD, if still alone
+            let path = path.to_owned();
+            let _ =
+                self.handle
+                    .insert_source(Timer::from_duration(HOLD), move |_, &mut (), state| {
+                        state.hold_due(&path);
+                        TimeoutAction::Drop
+                    });
+        }
+    }
+
+    /// The hotkey of `path` has been down for `HOLD`: open the overlay if
+    /// nothing else happened meanwhile.
+    fn hold_due(&mut self, path: &Path) {
+        let Some(Input {
+            watched: Watched::Pad(hold),
+            ..
+        }) = self.inputs.get_mut(path)
+        else {
+            return;
+        };
+        if hold.due(Instant::now()) {
+            log::info!("hotkey held on {}", path.display());
             self.toggle(Some(path));
+        }
+    }
+
+    /// Bring EmulationStation's Home screen to the front, while a game runs
+    /// with the frontend in its Home mode behind it (when it is in front, it
+    /// reads the same tap itself).
+    fn go_home(&self) {
+        if !self
+            .runtime_dir
+            .join(retrobox_input::home::HOME_FILE)
+            .exists()
+            || retrobox_input::home::es_in_front(&self.runtime_dir)
+        {
+            return;
+        }
+        match Command::new("retrobox-home")
+            .args(["--section", "home"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            Ok(mut child) => {
+                // reaped by a thread of its own: the loop does not wait for it
+                std::thread::spawn(move || {
+                    let _ = child.wait();
+                });
+            }
+            Err(err) => log::warn!("cannot run retrobox-home: {err}"),
         }
     }
 
@@ -986,7 +1025,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tap_on_the_dedicated_hotkey_opens() {
+    fn a_tap_on_the_dedicated_hotkey_goes_home() {
         let (mode, south, now) = (KeyCode::BTN_MODE, KeyCode::BTN_SOUTH, Instant::now());
         let mut pad = hold(mode, true);
         assert!(!pad.button(mode, true, now));
@@ -1021,55 +1060,39 @@ mod tests {
     }
 
     #[test]
-    fn hotkey_a_opens_where_the_hotkey_is_a_game_button() {
+    fn the_hotkey_held_alone_opens_once_on_any_controller() {
+        let now = Instant::now();
+        for (hotkey, dedicated) in [(KeyCode::BTN_MODE, true), (KeyCode::BTN_SELECT, false)] {
+            let mut pad = hold(hotkey, dedicated);
+            assert!(!pad.button(hotkey, true, now));
+            assert!(!pad.due(now + HOLD / 2), "not yet");
+            assert!(pad.due(now + HOLD));
+            assert!(!pad.due(now + HOLD * 2), "once");
+            // let go after the hold: no tap, and free again
+            assert!(!pad.button(hotkey, false, now + HOLD * 2));
+            assert!(!pad.button(hotkey, true, now));
+            assert!(pad.due(now + HOLD));
+        }
+    }
+
+    #[test]
+    fn a_shortcut_or_a_stick_is_no_hold() {
         let (select, east, now) = (KeyCode::BTN_SELECT, KeyCode::BTN_EAST, Instant::now());
         let mut pad = hold(select, false);
+        // Hotkey+A is Home's, not the overlay's
         assert!(!pad.button(select, true, now));
-        assert!(pad.button(east, true, now));
-        assert!(!pad.button(east, false, now));
-        // a hotkey the game uses too never taps
-        assert!(!pad.button(select, false, now));
-        assert!(!pad.button(select, true, now));
-        assert!(!pad.button(select, false, now));
-        // Hotkey+B is RetroArch's
-        assert!(!pad.button(select, true, now));
-        assert!(!pad.button(KeyCode::BTN_SOUTH, true, now));
-        assert!(!pad.button(KeyCode::BTN_SOUTH, false, now));
-        assert!(!pad.button(select, false, now));
-        // A first, then the hotkey, is not Hotkey+A
         assert!(!pad.button(east, true, now));
-        assert!(!pad.button(select, true, now));
-    }
-
-    #[test]
-    fn a_controller_es_does_not_know_has_both() {
-        let (mode, select, east, now) = (
-            KeyCode::BTN_MODE,
-            KeyCode::BTN_SELECT,
-            KeyCode::BTN_EAST,
-            Instant::now(),
-        );
-        // Home/Guide taps, and Select+A opens too, should Home never come
-        let mut pad = hold(mode, true);
-        pad.chord = Some((select, east));
-        assert!(!pad.button(mode, true, now));
-        assert!(pad.button(mode, false, now));
-        assert!(!pad.button(select, true, now));
-        assert!(pad.button(east, true, now));
+        assert!(!pad.due(now + HOLD));
         assert!(!pad.button(east, false, now));
         assert!(!pad.button(select, false, now));
-    }
-
-    #[test]
-    fn a_dedicated_hotkey_only_taps() {
-        let (mode, now) = (KeyCode::BTN_MODE, Instant::now());
-        let mut pad = hold(mode, true);
-        for other in [KeyCode::BTN_EAST, KeyCode::BTN_SOUTH] {
-            assert!(!pad.button(mode, true, now));
-            assert!(!pad.button(other, true, now));
-            assert!(!pad.button(other, false, now));
-            assert!(!pad.button(mode, false, now), "no tap either");
-        }
+        // the stick pushed while it is down
+        assert!(!pad.button(select, true, now));
+        pad.moved(AbsoluteAxisCode::ABS_X, 250);
+        assert!(!pad.due(now + HOLD));
+        assert!(!pad.button(select, false, now));
+        // a hotkey the game uses too never taps
+        assert!(!pad.button(select, true, now));
+        assert!(!pad.button(select, false, now));
     }
 
     #[test]

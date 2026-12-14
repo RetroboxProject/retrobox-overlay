@@ -1,9 +1,9 @@
 //! retrobox-overlay: Retrobox's in-game menu.
 //!
 //! `retrobox-inputd` (the input daemon, its own binary) runs for the whole
-//! Retrobox session and opens it when the dedicated hotkey (Home/Guide) is
-//! tapped, on Hotkey+A where the hotkey is Select, or on Ctrl+Shift+O or
-//! Shift+F7; `--show` is the
+//! Retrobox session and opens it when the hotkey (Home/Guide, or Select
+//! where there is no button of its own) is held down alone for a moment, or
+//! on Ctrl+Shift+O or Shift+F7; `--show` is the
 //! overlay itself: a side menu styled like EmulationStation's over
 //! the dimmed game, with a clock. Without a mode, it asks the daemon to open
 //! or close the overlay, or shows it itself when no daemon runs; started

@@ -5,7 +5,7 @@ input daemon that opens it and maps controllers to keys.
 
 ![The overlay over Super Mario World](docs/screenshots/menu.webp)
 
-Tap the controller's **Home/Guide** button (**Hotkey+A** where the hotkey is Select) or press
+Hold the controller's **hotkey** (Home/Guide, or Select where there is none) for a moment or press
 **Ctrl+Shift+O** while
 playing: a side menu slides in over the dimmed game, drawn in the menu style of the active
 EmulationStation theme, with a clock on the other side. From there you load and save states,
@@ -199,7 +199,7 @@ log, and two notices for every unlock.
 
 While a game runs, the daemon maps each player's controller to keys, mouse and commands with
 the game's profile, which Retrobox composes from its own and the standard hotkeys
-(Hotkey+Start to leave, Hotkey+X for a screenshot...). The profiles are evmapy's `.keys` files
+(Hotkey+Start to leave, Hotkey+A for Home...). The profiles are evmapy's `.keys` files
 with gamepadly's additions, read exactly as gamepadly read them: this replaces gamepadly.
 
 <details>
@@ -226,7 +226,7 @@ with gamepadly's additions, read exactly as gamepadly read them: this replaces g
 
 | | Controller | Keyboard | Mouse and touch |
 |---|---|---|---|
-| Open | Home/Guide (tapped), or Hotkey+A where the hotkey is Select | Ctrl+Shift+O (or Shift+F7) | |
+| Open | Hotkey (Home/Guide, or Select) held for a moment | Ctrl+Shift+O (or Shift+F7) | |
 | Move | D-pad, left stick | Arrows | Hover, wheel, drag |
 | Choose | South button | Enter | Click, tap |
 | Quit without saving (auto save/load on) | South button held on *save and quit* | Enter held | Held click |
@@ -238,13 +238,12 @@ with gamepadly's additions, read exactly as gamepadly read them: this replaces g
 | Audio page | X on the volume slider | F2 | |
 
 Buttons follow each controller's `es_input.cfg` entry; EmulationStation's *Switch confirm &
-cancel buttons* swaps the south and east buttons, as in ES. Home/Guide opens the menu when it
-is tapped alone (let go within 300 ms): where its `es_input.cfg` entry gives the hotkey an input
-of its own; nothing else opens it there. On a controller without one the hotkey is Select,
-which belongs to the game: there it never taps, and Hotkey+A opens the menu. A controller ES
-does not know gets both (Select+A, and Home/Guide's tap). Hotkey+B is RetroArch's own menu,
-on every controller. Pressing anything else (or pushing a stick) while
-the hotkey is down makes that press no tap, so its other combinations never open the menu.
+cancel buttons* swaps the south and east buttons, as in ES. The hotkey opens the menu when it is held down alone for 0.6 s, on every controller: where
+its `es_input.cfg` entry gives it an input of its own (Home/Guide), and where it is Select, which
+belongs to the game. A tap on Home/Guide (let go within 300 ms) goes to EmulationStation's Home
+screen instead, and Hotkey+A and Hotkey+B are Retrobox's too (Home and Now playing, see
+retrobox-core). Pressing anything else (or pushing a stick) while the hotkey is down makes that
+press no hold, so its other combinations never open the menu.
 
 The buttons of a shortcut stay out of the game: RetroArch and EmulationStation block their
 input while the hotkey is held, and with a standalone emulator the input daemon takes the

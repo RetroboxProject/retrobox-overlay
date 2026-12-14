@@ -20,8 +20,8 @@ retrobox-inputd: Retrobox's input daemon
 
 Usage: retrobox-inputd [--parent PID] [--version] [--help]
 
-Opens the overlay (retrobox-overlay) when a controller's Home/Guide button is
-tapped, on Hotkey+A where the hotkey is Select, or on Ctrl+Shift+O or
+Opens the overlay (retrobox-overlay) when a controller's hotkey (Home/Guide, or
+Select where there is none) is held down alone for a moment, or on Ctrl+Shift+O or
 Shift+F7, until stopped; started
 again while it runs, it does nothing. Retrobox runs it with EmulationStation.
 SIGUSR1 opens or closes the overlay; SIGUSR2 shows the power options (sleep,
