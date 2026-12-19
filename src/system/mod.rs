@@ -276,7 +276,11 @@ impl Setter {
     pub fn set(&self, value: f32) {
         self.generation.fetch_add(1, Ordering::SeqCst);
         let (lock, changed) = &*self.shared;
-        lock.lock().unwrap_or_else(PoisonError::into_inner).value = Some(value.clamp(0.0, 1.0));
+        let mut pending = lock.lock().unwrap_or_else(PoisonError::into_inner);
+        // a mute asked before and not applied yet: the value unmutes anyway
+        // (see `Mixer::set`), so it would only come out of order
+        pending.mute = None;
+        pending.value = Some(value.clamp(0.0, 1.0));
         changed.notify_all();
     }
 
@@ -329,13 +333,16 @@ fn work(mut control: Control, shared: &(Mutex<Pending>, Condvar), reports: &Repo
         let job = {
             let mut pending = lock.lock().unwrap_or_else(PoisonError::into_inner);
             loop {
-                if let Some(muted) = pending.mute.take() {
-                    pending.busy = true;
-                    break Job::Mute(muted);
-                }
+                // the value first: a value still waiting was asked for before a
+                // mute (a later value would have dropped it), which must come
+                // after it, or the value would unmute again
                 if let Some(value) = pending.value.take() {
                     pending.busy = true;
                     break Job::Value(value);
+                }
+                if let Some(muted) = pending.mute.take() {
+                    pending.busy = true;
+                    break Job::Mute(muted);
                 }
                 if pending.stop {
                     return;

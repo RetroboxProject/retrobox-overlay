@@ -23,6 +23,8 @@ overlay.take_keyboard.help: "Automático: só ao abrilo desde o teclado en Wayla
 display.dpi: "Densidade da pantalla (ppp)"
 display.dpi.help: "Píxeles por polgada da pantalla, que fixa o tamaño do menú. 237 é a da Nintendo Switch; 0 fai que siga a altura da pantalla."
 clock.enabled: "Amosar o reloxo"
+clock.seconds: "Amosar os segundos"
+clock.seconds.help: "O reloxo da liña de estado do menú amosa tamén os segundos."
 clock.small_format: "Formato do reloxo pequeno"
 clock.small_format.help: "Baleiro: o do idioma (24 ou 12 horas, como o amosa EmulationStation)."
 status.battery_percent: "Porcentaxe de batería"

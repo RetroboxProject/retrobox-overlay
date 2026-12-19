@@ -23,6 +23,8 @@ overlay.take_keyboard.help: "Автоматически: только при о�
 display.dpi: "Плотность экрана (dpi)"
 display.dpi.help: "Пикселей на дюйм экрана, от чего зависит размер меню. У Nintendo Switch это 237; 0: размер следует высоте экрана."
 clock.enabled: "Показывать часы"
+clock.seconds: "Показывать секунды"
+clock.seconds.help: "Часы в строке состояния меню показывают и секунды."
 clock.small_format: "Формат маленьких часов"
 clock.small_format.help: "Пусто: формат языка (24 или 12 часов, как показывает EmulationStation)."
 status.battery_percent: "Заряд батареи в процентах"

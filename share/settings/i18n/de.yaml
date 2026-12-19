@@ -23,6 +23,8 @@ overlay.take_keyboard.help: "Automatisch: nur wenn unter Wayland über die Tasta
 display.dpi: "Bildschirmdichte (dpi)"
 display.dpi.help: "Pixel pro Zoll des Bildschirms, was die Größe des Menüs bestimmt. 237 ist der Wert der Nintendo Switch; bei 0 folgt sie der Bildschirmhöhe."
 clock.enabled: "Uhr anzeigen"
+clock.seconds: "Sekunden anzeigen"
+clock.seconds.help: "Die Uhr in der Statuszeile des Menüs zeigt auch die Sekunden."
 clock.small_format: "Format der kleinen Uhr"
 clock.small_format.help: "Leer: das der Sprache (24 oder 12 Stunden, wie EmulationStation sie zeigt)."
 status.battery_percent: "Akkustand in Prozent"

@@ -23,6 +23,8 @@ overlay.take_keyboard.help: "Automatique : seulement s'il est ouvert depuis le c
 display.dpi: "Densité de l'écran (ppp)"
 display.dpi.help: "Pixels par pouce de l'écran, qui fixe la taille du menu. 237 est celle de la Nintendo Switch ; 0 la fait suivre la hauteur de l'écran."
 clock.enabled: "Afficher l'horloge"
+clock.seconds: "Afficher les secondes"
+clock.seconds.help: "L'horloge de la ligne d'état du menu affiche aussi les secondes."
 clock.small_format: "Format de la petite horloge"
 clock.small_format.help: "Vide : celui de la langue (24 ou 12 heures, comme l'affiche EmulationStation)."
 status.battery_percent: "Pourcentage de batterie"

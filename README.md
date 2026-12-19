@@ -379,7 +379,7 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
 | Section | What |
 |---|---|
 | `[overlay]` | side of the menu, dim (0 to 1: opaque black), animation length, `take_keyboard`, icons |
-| `[clock]` | on/off and the `strftime` format of the status line's clock |
+| `[clock]` | on/off, the seconds, and the `strftime` format of the status line's clock |
 | `[status]` | the battery's percentage |
 | `[system]` | whether *Sleep mode* (the power options) and, on a Nintendo Switch, the performance profiles (the System page) are offered |
 | `[sounds]` | the volume of the menu's sounds (0: none) |

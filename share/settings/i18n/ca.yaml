@@ -23,6 +23,8 @@ overlay.take_keyboard.help: "Automàtic: només en obrir-lo des del teclat a Way
 display.dpi: "Densitat de pantalla (ppp)"
 display.dpi.help: "Píxels per polzada de la pantalla, que fixa la mida del menú. 237 és la de la Nintendo Switch; 0 fa que segueixi l'alçada de la pantalla."
 clock.enabled: "Mostrar el rellotge"
+clock.seconds: "Mostrar els segons"
+clock.seconds.help: "El rellotge de la línia d'estat del menú mostra també els segons."
 clock.small_format: "Format del rellotge petit"
 clock.small_format.help: "Buit: el de l'idioma (24 o 12 hores, com el mostra EmulationStation)."
 status.battery_percent: "Percentatge de bateria"

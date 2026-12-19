@@ -18,6 +18,7 @@ groups:
   - id: overlay_clock
     settings:
       - {section: clock, key: enabled, kind: bool, default: "true"}
+      - {section: clock, key: seconds, kind: bool, default: "false"}
       - {section: clock, key: small_format, kind: text}
   - id: overlay_status
     settings:

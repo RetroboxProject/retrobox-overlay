@@ -49,8 +49,8 @@ pub(super) const FONT_SIZE_MEDIUM: f32 = 0.0232;
 const FONT_SIZE_LARGE: f32 = 0.032;
 const LINE_SPACING: f32 = 1.5;
 /// The panel's width, relative to the screen's height (and to its width as a least).
-const WIDTH_OF_HEIGHT: f32 = 0.36;
-const WIDTH_OF_WIDTH: f32 = 0.24;
+const WIDTH_OF_HEIGHT: f32 = 0.4634;
+const WIDTH_OF_WIDTH: f32 = 0.3;
 /// The height of an entry and of a slider's row (without its separator), relative to the
 /// screen's height: 60 on the 820 of the design this look follows.
 const ROW_HEIGHT: f32 = 0.0732;
@@ -165,7 +165,12 @@ impl Page {
 /// The icons' size, relative to the height of the text's capital letters.
 const ICON_SCALE: f32 = 1.35;
 /// The status line (time, network, battery) next to the small text: larger.
-const STATUS_SCALE: f32 = 1.5;
+const STATUS_SCALE: f32 = 1.25;
+/// The AM/PM marker, next to the time.
+const MERIDIEM_SCALE: f32 = 0.7;
+/// Half the height of the digits, relative to the font's size (Nunito Sans's
+/// capitals and digits are 0.705 em tall).
+const HALF_DIGIT: f32 = 0.355;
 /// A slot's margin above and below its preview, part of its row's height.
 const PREVIEW_MARGIN: f32 = 0.1;
 /// How far from its frame's size an image may be and still be drawn as it
@@ -205,8 +210,10 @@ impl MenuItem {
 pub struct StatusBar {
     /// The time played, on the left.
     pub play_time: Option<String>,
-    /// The time, when the clock is the small one.
+    /// The time.
     pub time: Option<String>,
+    /// The AM/PM marker, drawn smaller after the time.
+    pub meridiem: Option<String>,
     pub status: Status,
     /// Whether the battery's percentage shows next to its icon.
     pub battery_percent: bool,
@@ -236,7 +243,7 @@ impl StatusLine {
             font: FontRef {
                 size: small.font.size * STATUS_SCALE,
                 line_height: small.font.line_height * STATUS_SCALE,
-                ..small.font.clone()
+                ..small.font.bold()
             },
             icon_size: (small.letter_height * STATUS_SCALE * ICON_SCALE)
                 .round()
@@ -250,9 +257,16 @@ impl StatusLine {
         self.font.line_height
     }
 
+    /// The empty space above the digits in its line: it is not part of the
+    /// margin the line is placed at (a third of what is left around them:
+    /// they sit lower than the middle of the line).
+    pub(super) fn lead(&self) -> f32 {
+        ((self.font.line_height - 2.0 * HALF_DIGIT * self.font.size) / 3.0).max(0.0)
+    }
+
     /// The space above it, on a screen this high (the menu's).
     pub(super) fn margin(screen_height: f32) -> f32 {
-        screen_height * SUBTITLE_VERT_PADDING
+        (screen_height * SIDE_MARGIN).round()
     }
 
     /// Where its icons go, for a row at `top`: (top, size); the icons
@@ -332,6 +346,37 @@ impl StatusLine {
             right -= gap;
         }
         if let Some(time) = &bar.time {
+            if let Some(meridiem) = &bar.meridiem {
+                // smaller, on the time's baseline
+                let small = FontRef {
+                    size: font.size * MERIDIEM_SCALE,
+                    line_height: font.line_height * MERIDIEM_SCALE,
+                    ..font.clone()
+                };
+                let middle = |fonts: &mut Fonts, font: &FontRef| {
+                    fonts
+                        .ink_middle(font, "0123456789", font.line_height)
+                        .unwrap_or(font.line_height / 2.0)
+                };
+                let drop = middle(fonts, font) - middle(fonts, &small)
+                    + HALF_DIGIT * (font.size - small.size);
+                let width = fonts.measure(&small, meridiem) + 1.0;
+                right -= width;
+                fonts.draw(
+                    pixmap,
+                    &small,
+                    meridiem,
+                    TextBox {
+                        x: right,
+                        y: top + drop,
+                        width,
+                        height: small.line_height,
+                        align: Align::Right,
+                    },
+                    color,
+                );
+                right -= icon_size * 0.2;
+            }
             text(pixmap, fonts, &mut right, time);
         }
         right
@@ -1160,7 +1205,8 @@ impl Panel {
         if self.status_bar.is_empty() {
             0.0
         } else {
-            StatusLine::of_small(&self.small).height() + StatusLine::margin(self.unit)
+            let line = StatusLine::of_small(&self.small);
+            line.height() + StatusLine::margin(self.unit) - line.lead()
         }
     }
 
@@ -1208,7 +1254,7 @@ impl Panel {
         fill(&mut pixmap, 0.0, 0.0, width, header, self.background);
         let bar = self.status_bar_height();
         if bar > 0.0 {
-            self.draw_status_bar(&mut pixmap, fonts, padding, bar);
+            self.draw_status_bar(&mut pixmap, fonts, self.margin(), bar);
         }
         self.draw_header(&mut pixmap, fonts, padding, (bar, header - bar));
         fill(

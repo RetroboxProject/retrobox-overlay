@@ -23,6 +23,8 @@ overlay.take_keyboard.help: "Automatisch: alleen als het met het toetsenbord wor
 display.dpi: "Schermdichtheid (dpi)"
 display.dpi.help: "Pixels per inch van het scherm, wat de grootte van het menu bepaalt. 237 is die van de Nintendo Switch; bij 0 volgt het de hoogte van het scherm."
 clock.enabled: "Klok tonen"
+clock.seconds: "Seconden tonen"
+clock.seconds.help: "De klok in de statusregel van het menu toont ook de seconden."
 clock.small_format: "Notatie van de kleine klok"
 clock.small_format.help: "Leeg: die van de taal (24 of 12 uur, zoals EmulationStation die toont)."
 status.battery_percent: "Batterijpercentage"

@@ -1190,17 +1190,24 @@ impl State {
 
     /// The status line as it is now.
     fn status_bar(&self) -> StatusBar {
-        let time = self.content.config.clock.enabled.then(|| {
-            Local::now()
-                .format_localized(&self.content.small_clock, self.content.locale)
-                .to_string()
-        });
+        let (time, meridiem) = if self.content.config.clock.enabled {
+            let now = Local::now();
+            let locale = self.content.locale;
+            let (time, meridiem) = crate::clock::split_meridiem(&self.content.small_clock);
+            (
+                Some(now.format_localized(&time, locale).to_string()),
+                meridiem.map(|marker| now.format_localized(&marker, locale).to_string()),
+            )
+        } else {
+            (None, None)
+        };
         StatusBar {
             play_time: self
                 .content
                 .play
                 .map(|clock| clock.text(&self.content.translator)),
             time,
+            meridiem,
             status: Status::read(),
             battery_percent: self.content.battery_percent,
         }

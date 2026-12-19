@@ -23,6 +23,8 @@ overlay.take_keyboard.help: "Automatycznie: tylko po otwarciu z klawiatury w Way
 display.dpi: "Gęstość ekranu (dpi)"
 display.dpi.help: "Piksele na cal ekranu, od których zależy rozmiar menu. 237 to wartość Nintendo Switch; 0 oznacza, że rozmiar zależy od wysokości ekranu."
 clock.enabled: "Pokazuj zegar"
+clock.seconds: "Pokaż sekundy"
+clock.seconds.help: "Zegar w wierszu stanu menu pokazuje także sekundy."
 clock.small_format: "Format małego zegara"
 clock.small_format.help: "Puste: format języka (24 lub 12 godzin, jak pokazuje EmulationStation)."
 status.battery_percent: "Procent baterii"

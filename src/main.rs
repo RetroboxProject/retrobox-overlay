@@ -16,6 +16,7 @@
 //! screen, the System page's *Power off…*, or a power button's binding.
 
 mod app;
+mod clock;
 mod config;
 mod emulator;
 mod i18n;
@@ -650,11 +651,16 @@ fn small_clock_format(config: &Config, translator: &Translator, clock12h: bool) 
     } else {
         "clock-small-format"
     };
-    config
+    let format = config
         .clock
         .small_format
         .clone()
-        .unwrap_or_else(|| translator.text(key))
+        .unwrap_or_else(|| translator.text(key));
+    if config.clock.seconds {
+        clock::with_seconds(&format)
+    } else {
+        format
+    }
 }
 
 /// What the System page offers besides the power options (nothing over

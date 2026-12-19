@@ -23,6 +23,8 @@ overlay.take_keyboard.help: "Automático: só quando aberto pelo teclado em Wayl
 display.dpi: "Densidade do ecrã (ppp)"
 display.dpi.help: "Píxeis por polegada do ecrã, que define o tamanho do menu. 237 é o da Nintendo Switch; 0 faz com que siga a altura do ecrã."
 clock.enabled: "Mostrar o relógio"
+clock.seconds: "Mostrar os segundos"
+clock.seconds.help: "O relógio da linha de estado do menu mostra também os segundos."
 clock.small_format: "Formato do relógio pequeno"
 clock.small_format.help: "Vazio: o do idioma (24 ou 12 horas, como o EmulationStation mostra)."
 status.battery_percent: "Percentagem da bateria"

@@ -23,6 +23,8 @@ overlay.take_keyboard.help: "Automatic: only when opened from the keyboard on Wa
 display.dpi: "Screen density (dpi)"
 display.dpi.help: "Pixels per inch of the screen, which sets the menu's size. 237 is the Nintendo Switch's; 0 makes it follow the screen's height."
 clock.enabled: "Show the clock"
+clock.seconds: "Show the seconds"
+clock.seconds.help: "The clock in the menu's status line shows the seconds too."
 clock.small_format: "Small clock format"
 clock.small_format.help: "Empty: the language's own (24 or 12 hours, as EmulationStation shows it)."
 status.battery_percent: "Battery percentage"

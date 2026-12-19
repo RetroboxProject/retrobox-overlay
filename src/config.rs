@@ -10,6 +10,7 @@
 //!
 //! [clock]
 //! enabled = true
+//! seconds = false         ; show the seconds
 //! small_format = %H:%M    ; strftime; the status line's clock
 //!
 //! [status]
@@ -86,6 +87,8 @@ pub struct ClockConfig {
     /// The status line's clock format (None: the language's default, see
     /// `i18n`).
     pub small_format: Option<String>,
+    /// Whether the clock shows the seconds.
+    pub seconds: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -228,6 +231,7 @@ impl Default for Config {
             clock: ClockConfig {
                 enabled: true,
                 small_format: None,
+                seconds: false,
             },
             osk: OskConfig::default(),
             system: SystemConfig {
@@ -331,6 +335,9 @@ impl Config {
             let clock = &mut self.clock;
             if let Some(enabled) = section.get("enabled") {
                 clock.enabled = !is_off(enabled);
+            }
+            if let Some(seconds) = section.get("seconds") {
+                clock.seconds = !is_off(seconds);
             }
             if let Some(format) = section.get("small_format").filter(|f| !f.trim().is_empty()) {
                 clock.small_format = Some(format.trim().to_owned());
@@ -575,7 +582,7 @@ mod tests {
         std::fs::write(system.join(FILE_NAME), "[overlay]\nside=left\ndim=0.3\n").unwrap();
         std::fs::write(
             user.join(FILE_NAME),
-            "[overlay]\ndim=2\n[clock]\nsmall_format=%H\n\
+            "[overlay]\ndim=2\n[clock]\nseconds=yes\nsmall_format=%H\n\
              [status]\nbattery_percent=no\n[display]\ndpi=300\n\
              [sounds]\nvolume=150\n[system]\nperformance=off\n[volume]\ntoast=yes\n",
         )
@@ -585,6 +592,7 @@ mod tests {
         assert_eq!(config.side, Side::Left);
         assert!((config.dim - 1.0).abs() < f32::EPSILON);
         assert_eq!(config.clock.small_format.as_deref(), Some("%H"));
+        assert!(config.clock.seconds);
         assert!(!config.system.battery_percent && config.system.standby);
         assert!(!config.system.performance);
         assert!((config.dpi - 300.0).abs() < f32::EPSILON);
