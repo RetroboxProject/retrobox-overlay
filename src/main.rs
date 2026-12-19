@@ -5,7 +5,7 @@
 //! where there is no button of its own) is held down alone for a moment, or
 //! on Ctrl+Shift+O or Shift+F7; `--show` is the
 //! overlay itself: a side menu styled like EmulationStation's over
-//! the dimmed game, with a clock. Without a mode, it asks the daemon to open
+//! the dimmed game. Without a mode, it asks the daemon to open
 //! or close the overlay, or shows it itself when no daemon runs; started
 //! again while open, it closes the open one. Without a running game (in
 //! EmulationStation) it shows the system's menu: the power button (sleep,
@@ -330,7 +330,6 @@ fn show_toast(
         power: Vec::new(),
         power_options: PowerOptions::None,
         performance: None,
-        clock_formats: (String::new(), String::new()),
         locale: translator.locale(),
         pads: Vec::new(),
         new_pads: None,
@@ -339,7 +338,7 @@ fn show_toast(
         play: None,
         translator,
         launched: std::time::Instant::now(),
-        small_clock: None,
+        small_clock: String::new(),
         battery_percent: false,
         take_keyboard: false,
         osk: false,
@@ -440,7 +439,7 @@ fn run(
         return Ok(());
     };
 
-    let (clock_formats, small_clock) = clock_formats(&config, &translator, theme.clock12h);
+    let small_clock = small_clock_format(&config, &translator, theme.clock12h);
     // the keyboard types on the game's window: it must keep the focus
     let (battery_percent, take_keyboard) = (
         config.system.battery_percent,
@@ -467,7 +466,6 @@ fn run(
         power,
         power_options,
         performance,
-        clock_formats,
         locale: translator.locale(),
         pads: Vec::new(),
         new_pads: Some(new_pads),
@@ -643,33 +641,6 @@ fn theme_fonts(theme: &MenuTheme, language: &str) -> Fonts {
         .map(|style| style.font.path.clone())
         .collect();
     Fonts::new(paths.iter().map(PathBuf::as_path), language)
-}
-
-/// The big clock's formats (time, date) and the small one's, when the clock
-/// is the small one: overlay.ini's, else the language's.
-fn clock_formats(
-    config: &Config,
-    translator: &Translator,
-    clock12h: bool,
-) -> ((String, String), Option<String>) {
-    let clock = &config.clock;
-    let time_key = if clock12h {
-        "clock-time-format-12h"
-    } else {
-        "clock-time-format"
-    };
-    let big = (
-        clock
-            .time_format
-            .clone()
-            .unwrap_or_else(|| translator.text(time_key)),
-        clock
-            .date_format
-            .clone()
-            .unwrap_or_else(|| translator.text("clock-date-format")),
-    );
-    let small = (!clock.big).then(|| small_clock_format(config, translator, clock12h));
-    (big, small)
 }
 
 /// The small clock's format (the status line's time).

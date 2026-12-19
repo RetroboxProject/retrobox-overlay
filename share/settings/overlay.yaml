@@ -18,11 +18,6 @@ groups:
   - id: overlay_clock
     settings:
       - {section: clock, key: enabled, kind: bool, default: "true"}
-      - {section: clock, key: size, kind: choice, default: big, choices: [big, small]}
-      - {section: clock, key: position, kind: choice, default: top, choices: [top, center, bottom]}
-      - {section: clock, key: color, kind: color, default: FFFFFFFF}
-      - {section: clock, key: time_format, kind: text}
-      - {section: clock, key: date_format, kind: text}
       - {section: clock, key: small_format, kind: text}
   - id: overlay_status
     settings:

@@ -163,8 +163,7 @@ mod tests {
             for id in [
                 "menu-quit",
                 "menu-save-quit",
-                "clock-date-format",
-                "clock-time-format",
+                "clock-small-format",
                 "menu-audio",
                 "audio-output",
                 "audio-profile",

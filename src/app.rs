@@ -6,9 +6,8 @@
 //!   (its buffer is drawn once, not on every frame); it takes the keyboard
 //!   while the overlay is open, and the overlay goes away as soon as another
 //!   window takes it (Alt+Tab, a click elsewhere), like Steam's;
-//! * the clock, in a corner on the other side, redrawn once a second (or
-//!   the small one, in the panel's status line, with the network and the
-//!   battery, read again once a second);
+//! * the clock, in the panel's status line with the network and the battery,
+//!   read again once a second;
 //! * the help prompts, at the bottom like EmulationStation's, inside the dim.
 //!
 //! Where the display can (Wayland's `wp_alpha_modifier`, KWin 6.1+ and labwc
@@ -26,7 +25,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow};
-use chrono::{Local, Timelike};
+use chrono::Local;
 use smithay_client_toolkit::compositor::CompositorHandler;
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::reexports::calloop::channel::{self, Channel};
@@ -63,7 +62,7 @@ use x11rb::connection::Connection as _;
 use x11rb::protocol::Event as XEvent;
 use x11rb::protocol::xproto::{self, NotifyDetail, NotifyMode};
 
-use crate::config::{self, Config, OskView, Side, TakeKeyboard, VerticalPosition};
+use crate::config::{self, Config, OskView, Side, TakeKeyboard};
 use crate::emulator::{EmuAction, Emulator, Request, Typist};
 use crate::i18n::Translator;
 use crate::input::{self, Input, Nav, Pad};
@@ -81,7 +80,6 @@ use crate::theme::MenuTheme;
 use crate::toast::Toast;
 use crate::trace::{self, trace};
 use crate::ui::audio::AudioMenu;
-use crate::ui::clock::Clock;
 use crate::ui::glyphs::Glyph;
 use crate::ui::icons::Icon;
 use crate::ui::layout::Layout;
@@ -113,8 +111,6 @@ const HOLD_FRAME: Duration = Duration::from_millis(33);
 /// How much of the screen's width the right stick adds to (or takes from)
 /// the on-screen keyboard's per step.
 const OSK_STEP: f32 = 0.02;
-/// Space between the clock and the screen edge when it is at the top or bottom.
-const CLOCK_MARGIN: f32 = crate::ui::clock::MARGIN;
 /// How long the panel waits, at most, for the volume before it shows.
 const CONTROLS_WAIT: Duration = Duration::from_millis(60);
 /// How long the brightness slider waits to know the primary screen
@@ -187,7 +183,6 @@ pub struct Content {
     pub power_options: PowerOptions,
     /// The Nintendo Switch's performance profiles, on its power page.
     pub performance: Option<Performance>,
-    pub clock_formats: (String, String),
     pub locale: chrono::Locale,
     pub pads: Vec<Pad>,
     /// The controllers, once they are found: they take longer than the
@@ -202,9 +197,8 @@ pub struct Content {
     pub translator: Translator,
     /// When the process started, to log how long the menu took to show.
     pub launched: Instant,
-    /// The small clock's format, when the clock is the small one (in the
-    /// status line) rather than the big one.
-    pub small_clock: Option<String>,
+    /// The clock's format (in the status line).
+    pub small_clock: String,
     /// Whether the battery's percentage shows in the status line.
     pub battery_percent: bool,
     /// Whether the menu takes the keyboard (and the focus) from the game.
@@ -301,7 +295,6 @@ struct State {
     typist: Option<Typist>,
     /// When the on-screen keyboard started to slide out.
     closing: Option<Instant>,
-    clock: Option<(Clock, Piece)>,
     /// The toast mode's card.
     toast: Option<toast_view::Shown>,
     /// The controller direction held, repeating like a held key.
@@ -537,7 +530,6 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
         keymap: None,
         typist: None,
         closing: None,
-        clock: None,
         toast,
         repeat: None,
         quit_hold: None,
@@ -795,9 +787,9 @@ impl State {
             return;
         }
         panel.set_status_bar(self.status_bar());
-        let (edge, other) = match config.side {
-            Side::Right => (Anchor::RIGHT, Anchor::LEFT),
-            Side::Left => (Anchor::LEFT, Anchor::RIGHT),
+        let edge = match config.side {
+            Side::Right => Anchor::RIGHT,
+            Side::Left => Anchor::LEFT,
         };
 
         // hidden past its edge; it slides in (see animate)
@@ -809,39 +801,6 @@ impl State {
             fade: true,
         });
         self.panel = Some((panel, piece));
-
-        if config.clock.enabled && self.content.small_clock.is_none() {
-            let free =
-                width.saturating_sub(self.panel.as_ref().map_or(0, |(panel, _)| panel.width));
-            let density = config.density(height);
-            let clock = Clock::new(
-                &self.content.theme.title.font.path,
-                (height as f32 * density) as u32,
-                self.content.clock_formats.clone(),
-                self.content.locale,
-                config.clock.color,
-                // towards the edge of its corner: left when the menu is right
-                match config.side {
-                    Side::Right => cosmic_text::Align::Left,
-                    Side::Left => cosmic_text::Align::Right,
-                },
-            );
-            let margin = (height as f32 * density * CLOCK_MARGIN) as i32;
-            let (vertical, top, bottom) = match config.clock.position {
-                VerticalPosition::Top => (Anchor::TOP, margin, 0),
-                VerticalPosition::Bottom => (Anchor::BOTTOM, 0, margin),
-                VerticalPosition::Center => (Anchor::empty(), 0, 0),
-            };
-            let piece = self.display.create_piece(Spec {
-                anchor: other | vertical,
-                size: (free.max(1), clock.height()),
-                margin: [top, 0, bottom, 0],
-                keyboard: false,
-                fade: true,
-            });
-            self.clock = Some((clock, piece));
-            self.schedule_clock();
-        }
 
         self.gather_controls();
         self.draw_menu_help();
@@ -992,10 +951,6 @@ impl State {
             piece.set_opacity(&self.display, t);
             piece.commit();
         }
-        if let Some((_, piece)) = &self.clock {
-            piece.set_opacity(&self.display, t);
-            piece.commit();
-        }
         if t >= 1.0 {
             TimeoutAction::Drop
         } else {
@@ -1053,22 +1008,6 @@ impl State {
         if let Err(err) = config::save_osk_view(&dir, osk.view) {
             log::warn!("cannot save the keyboard's size: {err:#}");
         }
-    }
-
-    /// Redraw the clock at the start of every second.
-    fn schedule_clock(&mut self) {
-        let until_next = 1000 - u64::from(Local::now().nanosecond() / 1_000_000).min(999);
-        self.handle
-            .insert_source(
-                Timer::from_duration(Duration::from_millis(until_next)),
-                |_, &mut (), state| {
-                    state.draw_clock();
-                    let until_next =
-                        1000 - u64::from(Local::now().nanosecond() / 1_000_000).min(999);
-                    TimeoutAction::ToDuration(Duration::from_millis(until_next))
-                },
-            )
-            .ok();
     }
 
     fn draw_panel(&mut self) {
@@ -1152,26 +1091,6 @@ impl State {
         .min()
         .unwrap_or(FRAME_WAIT)
         .max(Duration::from_millis(1))
-    }
-
-    fn draw_clock(&mut self) {
-        if let Some((clock, piece)) = &mut self.clock {
-            if piece.size.0 == 0 {
-                return;
-            }
-            let started = trace::now();
-            if let Some(pixmap) = clock.render(&mut self.content.fonts, piece.size.0, &Local::now())
-            {
-                let drawn = trace::now();
-                piece.present(&mut self.display, &pixmap);
-                trace!(
-                    "draw",
-                    "piece=clock render={:.3} present={:.3}",
-                    drawn - started,
-                    trace::now() - drawn
-                );
-            }
-        }
     }
 
     /// The menu's help prompts, at the bottom of the panel: what the selection can do, with the
@@ -1271,16 +1190,11 @@ impl State {
 
     /// The status line as it is now.
     fn status_bar(&self) -> StatusBar {
-        let time = self
-            .content
-            .small_clock
-            .as_ref()
-            .filter(|_| self.content.config.clock.enabled)
-            .map(|format| {
-                Local::now()
-                    .format_localized(format, self.content.locale)
-                    .to_string()
-            });
+        let time = self.content.config.clock.enabled.then(|| {
+            Local::now()
+                .format_localized(&self.content.small_clock, self.content.locale)
+                .to_string()
+        });
         StatusBar {
             play_time: self
                 .content
@@ -2232,13 +2146,6 @@ impl State {
             }
             piece.size = size;
             self.draw_panel();
-        } else if let Some((_, piece)) = self.clock.as_mut().filter(|(_, piece)| piece.is(surface))
-        {
-            if same_size(piece, size) {
-                return;
-            }
-            piece.size = size;
-            self.draw_clock();
         } else if let Some((_, piece)) = self.osk.as_mut().filter(|(_, piece)| piece.is(surface)) {
             if same_size(piece, size) {
                 return;
@@ -2551,11 +2458,7 @@ impl State {
 
     /// Paint a window again: X11 keeps nothing of what is not on screen.
     fn x11_expose(&self, window: xproto::Window) {
-        let pieces = [
-            Some(&self.dim),
-            self.panel.as_ref().map(|(_, piece)| piece),
-            self.clock.as_ref().map(|(_, piece)| piece),
-        ];
+        let pieces = [Some(&self.dim), self.panel.as_ref().map(|(_, piece)| piece)];
         pieces
             .into_iter()
             .flatten()
@@ -3020,9 +2923,6 @@ impl CompositorHandler for State {
             if self.late.osk {
                 self.draw_osk();
             }
-        } else if let Some((_, piece)) = self.clock.as_mut().filter(|(_, piece)| piece.is(&surface))
-        {
-            done("clock", piece.frame_done(), false);
         } else if self.dim.is(&surface) {
             done("dim", self.dim.frame_done(), false);
         }

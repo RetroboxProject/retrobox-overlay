@@ -10,12 +10,7 @@
 //!
 //! [clock]
 //! enabled = true
-//! size = big              ; big (on the free side) | small (status line)
-//! time_format = %H:%M:%S  ; strftime; %p etc. follow the language
-//! date_format = %A, %-d %B %Y
-//! small_format = %H:%M    ; the small clock's
-//! position = top          ; top | center | bottom
-//! color = FFFFFFFF
+//! small_format = %H:%M    ; strftime; the status line's clock
 //!
 //! [status]
 //! battery_percent = true  ; the battery's percentage next to its icon
@@ -61,7 +56,6 @@ use anyhow::{Context as _, Result};
 
 use ini::Ini;
 
-use crate::theme::Rgba;
 use crate::ui::glyphs::GlyphSet;
 
 pub const FILE_NAME: &str = "overlay.ini";
@@ -86,27 +80,12 @@ pub enum Side {
     Right,
 }
 
-/// Where the clock sits, vertically, in the free part of the screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VerticalPosition {
-    Top,
-    Center,
-    Bottom,
-}
-
 #[derive(Debug, Clone)]
 pub struct ClockConfig {
     pub enabled: bool,
-    /// The big clock (time and date on the free side of the screen), or the
-    /// small one (the time in the menu's status line).
-    pub big: bool,
-    /// The small clock's format (None: the language's default).
+    /// The status line's clock format (None: the language's default, see
+    /// `i18n`).
     pub small_format: Option<String>,
-    /// None: the language's default (see `i18n`).
-    pub time_format: Option<String>,
-    pub date_format: Option<String>,
-    pub position: VerticalPosition,
-    pub color: Rgba,
 }
 
 #[derive(Debug, Clone)]
@@ -248,12 +227,7 @@ impl Default for Config {
             animation_ms: 150,
             clock: ClockConfig {
                 enabled: true,
-                big: true,
                 small_format: None,
-                time_format: None,
-                date_format: None,
-                position: VerticalPosition::Top,
-                color: Rgba(0xFFFF_FFFF),
             },
             osk: OskConfig::default(),
             system: SystemConfig {
@@ -358,31 +332,8 @@ impl Config {
             if let Some(enabled) = section.get("enabled") {
                 clock.enabled = !is_off(enabled);
             }
-            if let Some(size) = section.get("size") {
-                match size.trim().to_ascii_lowercase().as_str() {
-                    "big" => clock.big = true,
-                    "small" => clock.big = false,
-                    other => log::warn!("overlay.ini: unknown clock size {other:?}"),
-                }
-            }
             if let Some(format) = section.get("small_format").filter(|f| !f.trim().is_empty()) {
                 clock.small_format = Some(format.trim().to_owned());
-            }
-            if let Some(format) = section.get("time_format").filter(|f| !f.trim().is_empty()) {
-                clock.time_format = Some(format.trim().to_owned());
-            }
-            if let Some(format) = section.get("date_format").filter(|f| !f.trim().is_empty()) {
-                clock.date_format = Some(format.trim().to_owned());
-            }
-            if let Some(position) = section.get("position") {
-                clock.position = match position.trim().to_ascii_lowercase().as_str() {
-                    "center" => VerticalPosition::Center,
-                    "bottom" => VerticalPosition::Bottom,
-                    _ => VerticalPosition::Top,
-                };
-            }
-            if let Some(color) = section.get("color").and_then(Rgba::parse) {
-                clock.color = color;
             }
         }
         if let Some(percent) = ini
@@ -624,7 +575,7 @@ mod tests {
         std::fs::write(system.join(FILE_NAME), "[overlay]\nside=left\ndim=0.3\n").unwrap();
         std::fs::write(
             user.join(FILE_NAME),
-            "[overlay]\ndim=2\n[clock]\nposition=top\nsize=small\n\
+            "[overlay]\ndim=2\n[clock]\nsmall_format=%H\n\
              [status]\nbattery_percent=no\n[display]\ndpi=300\n\
              [sounds]\nvolume=150\n[system]\nperformance=off\n[volume]\ntoast=yes\n",
         )
@@ -633,8 +584,8 @@ mod tests {
         let config = Config::load(&[system, user]);
         assert_eq!(config.side, Side::Left);
         assert!((config.dim - 1.0).abs() < f32::EPSILON);
-        assert_eq!(config.clock.position, VerticalPosition::Top);
-        assert!(!config.clock.big && !config.system.battery_percent && config.system.standby);
+        assert_eq!(config.clock.small_format.as_deref(), Some("%H"));
+        assert!(!config.system.battery_percent && config.system.standby);
         assert!(!config.system.performance);
         assert!((config.dpi - 300.0).abs() < f32::EPSILON);
         assert_eq!(config.sound_volume, 100);

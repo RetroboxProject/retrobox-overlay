@@ -25,11 +25,7 @@ menu-volume = Volume
 slot-label = Espaço { $number }
 slot-empty = Vazio
 slot-date-format = %-d %b %Y · %H:%M
-# strftime formats of the clock (chrono), used unless overlay.ini sets its own
-clock-date-format = %A, %-d de %B de %Y
-clock-time-format = %H:%M:%S
-clock-time-format-12h = %I:%M:%S %p
-# the small clock, in the status line (clock size = small)
+# the clock in the status line (strftime, chrono), used unless overlay.ini sets its own
 clock-small-format = %H:%M
 clock-small-format-12h = %-I:%M %p
 # the disc line under the game's name (games of several discs)

@@ -49,14 +49,14 @@ pub(super) const FONT_SIZE_MEDIUM: f32 = 0.0232;
 const FONT_SIZE_LARGE: f32 = 0.032;
 const LINE_SPACING: f32 = 1.5;
 /// The panel's width, relative to the screen's height (and to its width as a least).
-const WIDTH_OF_HEIGHT: f32 = 0.4634;
-const WIDTH_OF_WIDTH: f32 = 0.3;
+const WIDTH_OF_HEIGHT: f32 = 0.36;
+const WIDTH_OF_WIDTH: f32 = 0.24;
 /// The height of an entry and of a slider's row (without its separator), relative to the
 /// screen's height: 60 on the 820 of the design this look follows.
 const ROW_HEIGHT: f32 = 0.0732;
 /// The space at each side of the entries, and the entry's own padding, relative to the
 /// screen's height.
-const SIDE_MARGIN: f32 = 0.0341;
+const SIDE_MARGIN: f32 = 0.0171;
 const ROW_PADDING: f32 = 0.0195;
 /// The border of the selected entry, relative to the screen's height (at least 2 pixels).
 const BORDER: f32 = 0.0037;
@@ -349,7 +349,7 @@ const ICON_TEXT_GAP: f32 = 0.0146;
 /// The help strip's height, its glyphs, and the spaces after a glyph and between prompts,
 /// relative to the screen's height.
 const HELP_HEIGHT: f32 = 0.0683;
-const HELP_GLYPH: f32 = 0.0341;
+const HELP_GLYPH: f32 = 0.0268;
 const HELP_GAP: f32 = 0.0098;
 const HELP_SPACE: f32 = 0.0244;
 /// The slider's icon, relative to the screen's height, and the space after it.

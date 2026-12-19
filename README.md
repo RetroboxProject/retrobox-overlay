@@ -8,7 +8,7 @@ input daemon that opens it and maps controllers to keys.
 Hold the controller's **hotkey** (Home/Guide, or Select where there is none) for a moment or press
 **Ctrl+Shift+O** while
 playing: a side menu slides in over the dimmed game, in Retrobox's own dark look with blue
-accents, with a clock on the other side. From there you load and save states,
+accents. From there you load and save states,
 reset, change the volume or the brightness, or leave the game.
 
 It is a small Rust program (a few MB, about 35 ms from the button to the menu on screen). The
@@ -55,8 +55,7 @@ runs only while it is shown.
   (`es_settings.cfg`): the language, the 12-hour clock and the buttons' layout. A
   `NunitoSans-Regular.ttf` (and `-Bold`) in
   `~/.config/retrobox/fonts/` or `/etc/retrobox/fonts/` replaces the font.
-* **Either side of the screen** (`side = left` in `overlay.ini`), a big or small clock, taller
-  rows for touch screens.
+* **Either side of the screen** (`side = left` in `overlay.ini`) and the menu's size by the screen's density (`dpi`).
 
 | Menu on the left (Sonic the Hedgehog) | A button explaining itself (Ocarina of Time) |
 |---|---|
@@ -380,7 +379,7 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
 | Section | What |
 |---|---|
 | `[overlay]` | side of the menu, dim (0 to 1: opaque black), animation length, `take_keyboard`, icons |
-| `[clock]` | on/off, big or small, position, colour, `strftime` formats |
+| `[clock]` | on/off and the `strftime` format of the status line's clock |
 | `[status]` | the battery's percentage |
 | `[system]` | whether *Sleep mode* (the power options) and, on a Nintendo Switch, the performance profiles (the System page) are offered |
 | `[sounds]` | the volume of the menu's sounds (0: none) |

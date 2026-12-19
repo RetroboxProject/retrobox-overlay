@@ -46,17 +46,6 @@ impl Rgba {
         let [r, g, b, a] = self.0.to_be_bytes();
         cosmic_text::Color::rgba(r, g, b, a)
     }
-
-    /// Parse `RRGGBB` or `RRGGBBAA` (with or without `#`).
-    pub fn parse(text: &str) -> Option<Self> {
-        let hex = text.trim().trim_start_matches('#');
-        let value = u32::from_str_radix(hex, 16).ok()?;
-        match hex.len() {
-            6 => Some(Self((value << 8) | 0xFF)),
-            8 => Some(Self(value)),
-            _ => None,
-        }
-    }
 }
 
 /// A font: file and sizes in pixels on the reference screen (0: the size follows the screen).
@@ -265,13 +254,6 @@ impl MenuTheme {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn parses_colours() {
-        assert_eq!(Rgba::parse("112233"), Some(Rgba(0x1122_33FF)));
-        assert_eq!(Rgba::parse("#11223344"), Some(Rgba(0x1122_3344)));
-        assert_eq!(Rgba::parse("xyz"), None);
-    }
 
     #[test]
     fn mixes_colours() {
