@@ -1,11 +1,6 @@
 # retrobox-overlay: en
-menu-continue = Continue
 menu-save-state = Save state
 menu-load-state = Load state
-menu-manual = Instruction manual
-menu-info = Game info
-menu-controls = Controls
-menu-achievements = Achievements
 menu-disc-tray = Open/close disc tray
 menu-open-tray = Open disc tray
 menu-close-tray = Close disc tray
@@ -22,7 +17,6 @@ menu-system = System
 menu-standby = Sleep mode
 menu-reboot = Restart
 menu-poweroff = Turn off
-menu-power-options = Power off…
 power-title = Power options
 menu-performance = Performance profile
 menu-brightness = Brightness
@@ -50,11 +44,7 @@ help-back = BACK
 help-close = CLOSE
 help-adjust = ADJUST
 help-mute = MUTE
-help-zoom = ZOOM
-help-zoom-in = ZOOM IN
-help-zoom-out = ZOOM OUT
 help-move = MOVE
-help-page = PAGE
 
 menu-audio = Audio
 audio-output = Output device
@@ -68,33 +58,12 @@ osk-accents = Accents
 
 # the task screen: installing and downloading what Retrobox needs ({ $label } is
 # the emulator or content's name)
-help-scroll = SCROLL
 help-cancel = CANCEL
 
-# the game's page, the time played (the menu's status line), the controls page
-info-developer = Developer
-info-publisher = Publisher
-info-released = Released
-info-genre = Genre
-info-players = Players
-info-rating = Rating
-info-play-count = Times played
-info-play-time = Time played
+# the time played (the menu's status line)
 break-title = Time for a break?
 break-text = You've been playing for { $time }. Rest your eyes and stretch a little.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
-controls-pointer = Mouse pointer
-controls-wheel = Scroll wheel
-controls-click-left = Left click
-controls-click-right = Right click
-controls-click-middle = Middle click
-controls-command = Command
-controls-hold = hold
 
-# the achievements page (RetroAchievements)
-achievements-loading = Loading the achievements…
-achievements-failed = Cannot reach RetroAchievements
-achievements-none = This game has no achievements
-achievements-summary = { $earned } of { $total } · { $points } of { $max } points

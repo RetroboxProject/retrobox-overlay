@@ -2,12 +2,10 @@
 //! game information EmulationStation exported (`/tmp/game.xml`).
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use serde::Deserialize;
-
-use crate::achievements::{Account, GameId};
 
 /// A controller of the game, whose evdev device the overlay grabs while open.
 #[derive(Debug, Clone, Deserialize)]
@@ -84,12 +82,6 @@ pub struct Session {
     /// lists the `osk` feature, and the setting is not off).
     #[serde(default)]
     pub osk: bool,
-    /// The game's pad-to-keyboard profile, if it has one.
-    #[serde(default)]
-    pub pad_profile: Option<PathBuf>,
-    /// The RetroAchievements account, when achievements are on.
-    #[serde(default)]
-    pub achievements: Option<Account>,
 }
 
 const fn enabled() -> bool {
@@ -126,29 +118,13 @@ impl Session {
 }
 
 /// The scraped information of the game (EmulationStation's `game.xml`):
-/// the menu's title and the game's page. Empty when it is not known.
+/// the menu's title and the line under it. Empty when it is not known.
 #[derive(Debug, Clone, Default)]
 pub struct GameInfo {
     pub name: String,
     pub developer: String,
-    pub publisher: String,
-    pub genre: String,
-    pub players: String,
     /// `19950811T000000`, as ES stores dates.
     pub release_date: String,
-    /// 0 to 1.
-    pub rating: Option<f32>,
-    pub description: String,
-    /// The scraped picture: the screenshot (`image`), else the box.
-    pub image: Option<PathBuf>,
-    /// The scraped manual (a PDF).
-    pub manual: Option<PathBuf>,
-    pub play_count: u32,
-    /// The time played before this game started.
-    pub game_time: Duration,
-    /// The game as RetroAchievements knows it (ES finds it when its
-    /// achievements are on).
-    pub cheevos: GameId,
 }
 
 impl GameInfo {
@@ -158,7 +134,7 @@ impl GameInfo {
         let rom = Path::new(rom);
         let mut info = fs::read_to_string(path)
             .ok()
-            .and_then(|text| Self::parse(&text, rom.parent()))
+            .and_then(|text| Self::parse(&text))
             .unwrap_or_default();
         if info.name.is_empty() {
             info.name = rom
@@ -169,7 +145,7 @@ impl GameInfo {
         info
     }
 
-    fn parse(text: &str, rom_folder: Option<&Path>) -> Option<Self> {
+    fn parse(text: &str) -> Option<Self> {
         let document = roxmltree::Document::parse(text).ok()?;
         let game = document
             .descendants()
@@ -181,27 +157,10 @@ impl GameInfo {
                 .map(|text| text.trim().to_owned())
                 .unwrap_or_default()
         };
-        let file = |name: &str| resolve(&field(name), rom_folder);
         Some(Self {
             name: field("name"),
             developer: field("developer"),
-            publisher: field("publisher"),
-            genre: field("genre"),
-            players: field("players"),
             release_date: field("releasedate"),
-            rating: field("rating")
-                .parse()
-                .ok()
-                .filter(|rating: &f32| *rating > 0.0),
-            description: field("desc"),
-            image: file("image").or_else(|| file("thumbnail")),
-            manual: file("manual"),
-            play_count: field("playcount").parse().unwrap_or(0),
-            game_time: Duration::from_secs(field("gametime").parse().unwrap_or(0)),
-            cheevos: GameId {
-                id: field("cheevosId").parse().unwrap_or(0),
-                hash: field("cheevosHash"),
-            },
         })
     }
 
@@ -209,19 +168,6 @@ impl GameInfo {
     pub fn release_year(&self) -> &str {
         self.release_date.get(..4).unwrap_or_default()
     }
-}
-
-/// A file named in game.xml: as it is when absolute, else in the ROM's
-/// folder (`./manuals/...`).
-fn resolve(name: &str, rom_folder: Option<&Path>) -> Option<PathBuf> {
-    if name.is_empty() {
-        return None;
-    }
-    let path = Path::new(name);
-    if path.is_absolute() {
-        return Some(path.to_owned());
-    }
-    Some(rom_folder?.join(path.strip_prefix("./").unwrap_or(path)))
 }
 
 #[cfg(test)]
@@ -267,21 +213,10 @@ mod tests {
         let info = GameInfo::parse(
             "<gameList><game><path>/r/s.md</path><name>Sonic</name>\
              <developer>Sega</developer><releasedate>19910623T000000</releasedate>\
-             <manual>/r/manuals/s.pdf</manual><thumbnail>./images/s-thumb.png</thumbnail>\
-             <rating>0.8</rating><gametime>3700</gametime><playcount>4</playcount>\
              </game></gameList>",
-            Some(Path::new("/roms/md")),
         )
         .unwrap();
         assert_eq!(info.name, "Sonic");
         assert_eq!(info.release_year(), "1991");
-        assert_eq!(info.manual.as_deref(), Some(Path::new("/r/manuals/s.pdf")));
-        assert_eq!(
-            info.image.as_deref(),
-            Some(Path::new("/roms/md/images/s-thumb.png"))
-        );
-        assert_eq!(info.rating, Some(0.8));
-        assert_eq!(info.game_time, Duration::from_secs(3700));
-        assert_eq!(info.play_count, 4);
     }
 }

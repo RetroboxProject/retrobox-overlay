@@ -1,11 +1,6 @@
 # retrobox-overlay: nl
-menu-continue = Doorgaan
 menu-save-state = Status opslaan
 menu-load-state = Status laden
-menu-manual = Handleiding
-menu-info = Spelinfo
-menu-controls = Besturing
-menu-achievements = Prestaties
 menu-disc-tray = Lade openen/sluiten
 menu-open-tray = Lade openen
 menu-close-tray = Lade sluiten
@@ -22,7 +17,6 @@ menu-system = Systeem
 menu-standby = Slaapstand
 menu-reboot = Opnieuw opstarten
 menu-poweroff = Uitschakelen
-menu-power-options = Uitschakelen…
 power-title = Energieopties
 menu-performance = Prestatieprofiel
 menu-brightness = Helderheid
@@ -50,11 +44,7 @@ help-back = TERUG
 help-close = SLUITEN
 help-adjust = AANPASSEN
 help-mute = DEMPEN
-help-zoom = ZOOM
-help-zoom-in = ZOOM IN
-help-zoom-out = ZOOM UIT
 help-move = VERPLAATS
-help-page = PAGINA
 
 menu-audio = Audio
 audio-output = Uitvoerapparaat
@@ -68,33 +58,12 @@ osk-accents = Accenten
 
 # the task screen: installing and downloading what Retrobox needs ({ $label } is
 # the emulator or content's name)
-help-scroll = SCROLLEN
 help-cancel = ANNULEREN
 
-# the game's page, the time played (the menu's status line), the controls page
-info-developer = Ontwikkelaar
-info-publisher = Uitgever
-info-released = Uitgebracht
-info-genre = Genre
-info-players = Spelers
-info-rating = Waardering
-info-play-count = Keer gespeeld
-info-play-time = Speeltijd
+# the time played (the menu's status line)
 break-title = Tijd voor een pauze?
 break-text = Je speelt al { $time }. Geef je ogen rust en strek je even uit.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } u
 duration-hours-minutes = { $hours } u { $minutes } min
-controls-pointer = Muisaanwijzer
-controls-wheel = Scrollwiel
-controls-click-left = Linkerklik
-controls-click-right = Rechterklik
-controls-click-middle = Middelklik
-controls-command = Opdracht
-controls-hold = ingedrukt houden
 
-# the achievements page (RetroAchievements)
-achievements-loading = Prestaties laden…
-achievements-failed = RetroAchievements is niet bereikbaar
-achievements-none = Dit spel heeft geen prestaties
-achievements-summary = { $earned } van { $total } · { $points } van { $max } punten

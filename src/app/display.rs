@@ -48,11 +48,9 @@ use smithay_client_toolkit::shell::wlr_layer::{
 };
 use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::{Buffer, SlotPool};
-use smithay_client_toolkit::subcompositor::SubcompositorState;
 use tiny_skia::Pixmap;
 use wayland_client::globals::GlobalList;
 use wayland_client::protocol::wl_buffer::WlBuffer;
-use wayland_client::protocol::wl_subsurface::WlSubsurface;
 use wayland_client::protocol::{wl_keyboard, wl_shm, wl_surface::WlSurface};
 use wayland_client::{Connection, QueueHandle};
 use wayland_protocols::wp::alpha_modifier::v1::client::wp_alpha_modifier_surface_v1::WpAlphaModifierSurfaceV1;
@@ -128,8 +126,6 @@ pub(super) struct Wl {
     pub layer_shell: LayerShell,
     pub shm: Shm,
     pub alpha: Option<WpAlphaModifierV1>,
-    pub subcompositor: Option<SubcompositorState>,
-    pub viewporter: Option<WpViewporter>,
     /// The compositor's scaling, whatever the manual's setting (the dim).
     pub scaler: Option<WpViewporter>,
     pub single_pixel: Option<WpSinglePixelBufferManagerV1>,
@@ -257,14 +253,6 @@ impl Display {
         };
         if let Err(err) = flushed {
             log::warn!("cannot flush the display connection: {err}");
-        }
-    }
-
-    /// Whether the manual's page can be shown (in a subsurface).
-    pub fn has_subsurfaces(&self) -> bool {
-        match self {
-            Self::Wayland(wl) => wl.subcompositor.is_some(),
-            Self::X11(_) => true,
         }
     }
 
@@ -1238,35 +1226,6 @@ enum Attached {
     Failed,
 }
 
-/// Draw the pixels of a child window (ARGB8888, `size`) over those of its
-/// parent at `position` (source over, both premultiplied), in place.
-fn over_parent(canvas: &mut [u8], size: (u32, u32), position: (i32, i32), parent: &Window) {
-    let (width, height) = (i64::from(size.0), i64::from(size.1));
-    let (parent_width, parent_height) = (i64::from(parent.size.0), i64::from(parent.size.1));
-    if parent.pixels.len() < (parent_width * parent_height * 4) as usize {
-        return;
-    }
-    let (x, y) = (i64::from(position.0), i64::from(position.1));
-    let (left, right) = (x.max(0), (x + width).min(parent_width));
-    let (top, bottom) = (y.max(0), (y + height).min(parent_height));
-    if left >= right {
-        return;
-    }
-    let span = (right - left) as usize * 4;
-    for row in top..bottom {
-        let from = ((row * parent_width + left) * 4) as usize;
-        let to = (((row - y) * width + left - x) * 4) as usize;
-        let (unders, _) = parent.pixels[from..from + span].as_chunks::<4>();
-        let (pixels, _) = canvas[to..to + span].as_chunks_mut::<4>();
-        for (pixel, under) in pixels.iter_mut().zip(unders) {
-            let rest = 255 - u32::from(pixel[3]);
-            for (channel, below) in pixel.iter_mut().zip(under) {
-                *channel = channel.saturating_add(crate::ui::div255(u32::from(*below) * rest));
-            }
-        }
-    }
-}
-
 /// ARGB8888 (B, G, R, A in memory): what every compositor reads, and X11.
 const ARGB: wl_shm::Format = wl_shm::Format::Argb8888;
 
@@ -1334,232 +1293,11 @@ fn attach(
     Attached::New(buffer)
 }
 
-#[allow(clippy::large_enum_variant, reason = "two or three subs, made once")]
-enum SubKind {
-    Wayland {
-        subsurface: WlSubsurface,
-        surface: WlSurface,
-        viewport: Option<WpViewport>,
-        fade: Option<WpAlphaModifierSurfaceV1>,
-        buffer: Option<Buffer>,
-        rows: Rows,
-    },
-    X11 {
-        window: Window,
-        mapped: bool,
-    },
-}
-
-/// A surface inside a piece (the help row, the manual's page).
-pub(super) struct Sub {
-    kind: SubKind,
-    pub position: (i32, i32),
-}
-
-impl Sub {
-    /// A sub of `parent`; `viewport`: cropped and scaled by the compositor
-    /// when it can (Wayland's `wp_viewporter`); `fade`: faded with the rest.
-    pub fn new(display: &mut Display, parent: &Piece, viewport: bool, fade: bool) -> Option<Self> {
-        let kind = match (display, &parent.kind) {
-            (Display::Wayland(wl), Kind::Layer { layer, .. }) => {
-                let subcompositor = wl.subcompositor.as_ref()?;
-                let (subsurface, surface) =
-                    subcompositor.create_subsurface(layer.wl_surface().clone(), &wl.qh);
-                let viewport = viewport
-                    .then_some(wl.viewporter.as_ref())
-                    .flatten()
-                    .map(|viewporter| viewporter.get_viewport(&surface, &wl.qh, ()));
-                let fade = fade.then_some(wl.alpha.as_ref()).flatten().map(|alpha| {
-                    let fade = alpha.get_surface(&surface, &wl.qh, ());
-                    fade.set_multiplier(0);
-                    fade
-                });
-                SubKind::Wayland {
-                    subsurface,
-                    surface,
-                    viewport,
-                    fade,
-                    buffer: None,
-                    rows: Rows::default(),
-                }
-            }
-            (Display::X11(x11), Kind::Window(window)) => SubKind::X11 {
-                window: x11.new_window(window.id, (0, 0, 1, 1))?,
-                mapped: false,
-            },
-            _ => return None,
-        };
-        Some(Self {
-            kind,
-            position: (0, 0),
-        })
-    }
-
-    pub fn is(&self, surface: &SurfaceId) -> bool {
-        match (&self.kind, surface) {
-            (SubKind::Wayland { surface: own, .. }, SurfaceId::Wayland(surface)) => own == surface,
-            (SubKind::X11 { window, .. }, SurfaceId::X11(id)) => window.id == *id,
-            _ => false,
-        }
-    }
-
-    /// The compositor's crop and scale, when it does them.
-    pub fn viewport(&self) -> Option<WpViewport> {
-        match &self.kind {
-            SubKind::Wayland { viewport, .. } => viewport.clone(),
-            SubKind::X11 { .. } => None,
-        }
-    }
-
-    pub fn set_opacity(&self, opacity: f32) {
-        if let SubKind::Wayland {
-            fade: Some(fade), ..
-        } = &self.kind
-        {
-            fade.set_multiplier((f64::from(opacity.clamp(0.0, 1.0)) * f64::from(u32::MAX)) as u32);
-        }
-    }
-
-    pub fn move_to(&mut self, x: i32, y: i32) {
-        self.position = (x, y);
-        match &self.kind {
-            SubKind::Wayland { subsurface, .. } => subsurface.set_position(x, y),
-            SubKind::X11 { window, .. } => window.move_to(x, y),
-        }
-    }
-
-    /// Show a pixmap, at its size, over `parent` (what the sub is in).
-    ///
-    /// An X11 child window is not blended with its parent (with or without
-    /// a compositing manager, its pixels replace the parent's), so there
-    /// the pixmap is drawn over the parent's own pixels first: the dim
-    /// behind the help's labels rather than black, or a hole in it.
-    pub fn show_pixmap(&mut self, display: &mut Display, pixmap: &Pixmap, parent: &Piece) {
-        let (width, height) = (pixmap.width(), pixmap.height());
-        if let (SubKind::X11 { .. }, Kind::Window(under)) = (&self.kind, &parent.kind) {
-            let position = self.position;
-            self.show(display, (width, height), ARGB, |canvas| {
-                to_argb8888(pixmap, canvas);
-                over_parent(canvas, (width, height), position, under);
-            });
-            return;
-        }
-        let format = shm_format(display);
-        self.show(display, (width, height), format, |canvas| {
-            fill_from(pixmap, format, canvas);
-        });
-    }
-
-    /// Show ARGB8888 pixels (rows of `width * 4` bytes).
-    pub fn show_pixels(&mut self, display: &mut Display, width: u32, height: u32, pixels: &[u8]) {
-        self.show(display, (width, height), ARGB, |canvas| {
-            let length = canvas.len().min(pixels.len());
-            canvas[..length].copy_from_slice(&pixels[..length]);
-        });
-    }
-
-    fn show(
-        &mut self,
-        display: &mut Display,
-        (width, height): (u32, u32),
-        format: wl_shm::Format,
-        fill: impl FnOnce(&mut [u8]),
-    ) {
-        match (&mut self.kind, display) {
-            (
-                SubKind::Wayland {
-                    surface,
-                    buffer,
-                    rows,
-                    ..
-                },
-                Display::Wayland(wl),
-            ) => {
-                if let Attached::New(attached) =
-                    attach(&mut wl.pool, surface, (width, height), (format, rows), fill)
-                {
-                    *buffer = Some(attached);
-                }
-            }
-            (SubKind::X11 { window, mapped }, Display::X11(x11)) => {
-                if !*mapped {
-                    log_error(x11.conn.map_window(window.id));
-                    *mapped = true;
-                }
-                window.show(width, height, fill);
-            }
-            _ => {}
-        }
-    }
-
-    pub fn hide(&mut self) {
-        match &mut self.kind {
-            SubKind::Wayland {
-                surface,
-                buffer,
-                rows,
-                ..
-            } => {
-                surface.attach(None, 0, 0);
-                *buffer = None;
-                rows.forget();
-            }
-            SubKind::X11 { window, mapped } => {
-                if let Some(conn) = &window.conn {
-                    log_error(conn.unmap_window(window.id));
-                }
-                *mapped = false;
-            }
-        }
-    }
-
-    /// Apply what changed (on Wayland, with the parent's commit after).
-    pub fn commit(&self) {
-        if let SubKind::Wayland { surface, .. } = &self.kind {
-            surface.commit();
-        }
-    }
-
-    /// Paint an X11 window again after an exposure.
-    pub fn expose(&self, id: xproto::Window) -> bool {
-        match &self.kind {
-            SubKind::X11 { window, .. } if window.id == id => {
-                window.repaint();
-                true
-            }
-            _ => false,
-        }
-    }
-}
-
-impl Drop for Sub {
-    fn drop(&mut self) {
-        if let SubKind::Wayland {
-            subsurface,
-            surface,
-            viewport,
-            fade,
-            ..
-        } = &self.kind
-        {
-            if let Some(viewport) = viewport {
-                viewport.destroy();
-            }
-            if let Some(fade) = fade {
-                fade.destroy();
-            }
-            subsurface.destroy();
-            surface.destroy();
-        }
-    }
-}
-
 /// Bind what the overlay uses on Wayland.
 pub(super) fn bind_wayland(
     conn: Connection,
     globals: &GlobalList,
     qh: QueueHandle<State>,
-    compositor_scaling: bool,
 ) -> Result<Wl> {
     let compositor = CompositorState::bind(globals, &qh).context("wl_compositor missing")?;
     let layer_shell = LayerShell::bind(globals, &qh).map_err(|_| {
@@ -1572,18 +1310,12 @@ pub(super) fn bind_wayland(
     let alpha = SimpleGlobal::<WpAlphaModifierV1, 1>::bind(globals, &qh)
         .ok()
         .and_then(|global| global.get().ok().cloned());
-    let subcompositor =
-        SubcompositorState::bind(compositor.wl_compositor().clone(), globals, &qh).ok();
     let scaler = SimpleGlobal::<WpViewporter, 1>::bind(globals, &qh)
         .ok()
         .and_then(|global| global.get().ok().cloned());
-    let viewporter = scaler.clone().filter(|_| compositor_scaling);
     let single_pixel = SimpleGlobal::<WpSinglePixelBufferManagerV1, 1>::bind(globals, &qh)
         .ok()
         .and_then(|global| global.get().ok().cloned());
-    if viewporter.is_none() {
-        log::info!("the manual is scaled by the overlay (no wp_viewporter, or the setting)");
-    }
     Ok(Wl {
         conn,
         registry_state: RegistryState::new(globals),
@@ -1593,8 +1325,6 @@ pub(super) fn bind_wayland(
         layer_shell,
         shm,
         alpha,
-        subcompositor,
-        viewporter,
         scaler,
         single_pixel,
         pool,
@@ -1617,21 +1347,6 @@ mod tests {
         assert!(!sway_before_scene("sway version 1.10.1"));
         assert!(!sway_before_scene("sway version 1.11-dev-abc"));
         assert!(!sway_before_scene(""));
-    }
-
-    #[test]
-    fn draws_over_the_parent() {
-        let mut parent = Window::default();
-        parent.size = (3, 2);
-        parent.pixels = [[10, 20, 30, 200]; 6].concat();
-        // a clear pixel, a half one and an opaque one, at (1, 1): the last
-        // falls outside the parent and keeps its own
-        let mut canvas = [[0, 0, 0, 0], [100, 0, 0, 128], [1, 2, 3, 255]].concat();
-        over_parent(&mut canvas, (3, 1), (1, 1), &parent);
-        assert_eq!(
-            canvas,
-            [[10, 20, 30, 200], [105, 10, 15, 228], [1, 2, 3, 255]].concat()
-        );
     }
 
     #[test]

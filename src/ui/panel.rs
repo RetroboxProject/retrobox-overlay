@@ -10,31 +10,20 @@
 //!
 //! Above the header, a status line like the Switch's: the time (when the
 //! clock is the small one), the network and the battery. At the bottom,
-//! pinned (they do not scroll, and hide while a save state page is open):
-//! round buttons (continue, quit, system), each telling what it
-//! does when highlighted for a while, and the sliders (the brightness, the
-//! volume), as tall as the buttons' row: their icon, the slider and its
-//! value. The entries between the
+//! pinned (they do not scroll, and hide while a page is open): the
+//! sliders (the brightness, the volume), as tall as an entry: their icon
+//! and a thin track with a knob, like the Switch's. The selected entry has
+//! a border in the accent colour. The entries between the
 //! header and those scroll when they do not all fit (smoothly when dragged).
 //! A page can take the entries' place: the save states' slots, or a list of
-//! choices (the audio outputs and profiles, the power options), the game's
-//! page (`info`), the controls page (`controls`) and the achievements page
-//! (`achievements`).
+//! choices (the audio outputs and profiles, the System page).
 //! For touch screens, the rows can be taller than ES's (`row_scale`), the
 //! text staying as it is.
 
 use cosmic_text::Align;
-use tiny_skia::{
-    Color, FilterQuality, GradientStop, LinearGradient, Paint, PathBuilder, Pixmap, PixmapPaint,
-    Point, Rect, Shader, SpreadMode, Transform,
-};
+use tiny_skia::{FilterQuality, Paint, PathBuilder, Pixmap, PixmapPaint, Rect, Transform};
 
-mod achievements;
-mod controls;
-mod info;
-
-pub use self::info::InfoSheet;
-
+use super::glyphs::{Glyph, GlyphSet};
 use super::icons::Icon;
 use super::text::{FontRef, Fonts, TextBox};
 use crate::emulator::EmuAction;
@@ -48,25 +37,44 @@ use crate::theme::{FontSpec, MenuTheme, Rgba, TextStyle};
 pub const MIN_SCROLL: f32 = 0.5;
 
 // MenuComponent.h / Font.h, as fractions of the screen height
-const TITLE_VERT_PADDING: f32 = 0.0637;
-const TITLE_WITHSUB_VERT_PADDING: f32 = 0.05;
-const SUBTITLE_VERT_PADDING: f32 = 0.019;
+const TITLE_VERT_PADDING: f32 = 0.03;
+const TITLE_WITHSUB_VERT_PADDING: f32 = 0.024;
+const SUBTITLE_VERT_PADDING: f32 = 0.012;
 /// The system menu's emblem (see `Panel::emblem`): how much of the title's
 /// box it fills, and of the panel's width at most.
 const EMBLEM_HEIGHT: f32 = 0.8;
 const EMBLEM_WIDTH: f32 = 0.3;
-pub(super) const FONT_SIZE_SMALL: f32 = 0.035;
-pub(super) const FONT_SIZE_MEDIUM: f32 = 0.045;
-const FONT_SIZE_LARGE: f32 = 0.085;
+pub(super) const FONT_SIZE_SMALL: f32 = 0.0183;
+pub(super) const FONT_SIZE_MEDIUM: f32 = 0.0232;
+const FONT_SIZE_LARGE: f32 = 0.032;
 const LINE_SPACING: f32 = 1.5;
-const WIDTH_IN_LETTERS: f32 = 33.0;
+/// The panel's width, relative to the screen's height (and to its width as a least).
+const WIDTH_OF_HEIGHT: f32 = 0.4634;
+const WIDTH_OF_WIDTH: f32 = 0.3;
+/// The height of an entry and of a slider's row (without its separator), relative to the
+/// screen's height: 60 on the 820 of the design this look follows.
+const ROW_HEIGHT: f32 = 0.0732;
+/// The space at each side of the entries, and the entry's own padding, relative to the
+/// screen's height.
+const SIDE_MARGIN: f32 = 0.0341;
+const ROW_PADDING: f32 = 0.0195;
+/// The border of the selected entry, relative to the screen's height (at least 2 pixels).
+const BORDER: f32 = 0.0037;
+/// How much of the text's colour the selected entry's background has.
+const SELECTED_FILL: f32 = 0.1;
 /// Opacity of the mouse hover highlight: the selector colour, faint.
 pub(super) const HOVER_ALPHA: u8 = 0x50;
+
+/// A help prompt: a button's glyph and what it does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelpPrompt {
+    pub glyph: Glyph,
+    pub label: String,
+}
 
 /// What a menu entry does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
-    Continue,
     Emulator(EmuAction),
     /// Open the save or load page.
     States(StateMode),
@@ -74,22 +82,13 @@ pub enum MenuAction {
     Slot(StateMode, u32),
     /// Choose a row of the open list page.
     Choice(usize),
-    /// Read the game's manual.
-    Manual,
-    /// The game's page.
-    Info,
-    /// The controls page (the pad-to-keyboard profile).
-    Controls,
-    /// The achievements page (RetroAchievements).
-    Achievements,
     /// Quit the game; with `autosave` (the game loads the automatic state on
     /// start), tapped it saves that state first, and held down it quits
     /// without saving (see `QUIT_HOLD`).
     Quit {
         autosave: bool,
     },
-    /// The System page (the power options' popup, the update, the
-    /// performance profiles).
+    /// The System page (the update, the performance profiles).
     Power,
     /// A power option (in their popup: sleep, restart, turn off).
     PowerOption(PowerAction),
@@ -141,23 +140,10 @@ pub struct ListPage {
     pub rows: Vec<ListRow>,
 }
 
-/// What a page that only shows something shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Shows {
-    /// To read, scrolling.
-    Text,
-    /// Rows to look at one by one.
-    Rows,
-}
-
 /// The page shown instead of the main entries.
 enum Page {
     Slots(SlotPage),
     List(ListPage),
-    /// Scrolls, nothing to select.
-    Info(info::InfoPage),
-    Controls(controls::ControlsPage),
-    Achievements(achievements::AchievementsPage),
 }
 
 impl Page {
@@ -165,9 +151,6 @@ impl Page {
         match self {
             Self::Slots(page) => &page.title,
             Self::List(page) => &page.title,
-            Self::Info(page) => &page.title,
-            Self::Controls(page) => &page.title,
-            Self::Achievements(page) => &page.title,
         }
     }
 
@@ -175,22 +158,14 @@ impl Page {
         match self {
             Self::Slots(page) => page.slots.len(),
             Self::List(page) => page.rows.len(),
-            Self::Info(_) => 0,
-            Self::Controls(page) => page.rows.len(),
-            Self::Achievements(page) => page.list.len(),
         }
     }
 }
 
 /// The icons' size, relative to the height of the text's capital letters.
 const ICON_SCALE: f32 = 1.35;
-/// The entries' and sliders' icons are `ICON_SCALE` at this `row_scale`,
-/// and grow or shrink with it.
-const ICON_ROW_SCALE: f32 = 1.25;
 /// The status line (time, network, battery) next to the small text: larger.
 const STATUS_SCALE: f32 = 1.5;
-/// The gap between an icon and its text, relative to the panel's padding.
-const ICON_GAP: f32 = 0.7;
 /// A slot's margin above and below its preview, part of its row's height.
 const PREVIEW_MARGIN: f32 = 0.1;
 /// How far from its frame's size an image may be and still be drawn as it
@@ -363,38 +338,31 @@ impl StatusLine {
     }
 }
 
-/// Where a slider row's parts go, as fractions of the panel's inner width:
-/// the icon first, the track up to `TRACK_END`, the value after
-/// `VALUE_START`. Sliders have no label: their icon says what they are.
-const TRACK_END: f32 = 0.84;
-const VALUE_START: f32 = 0.87;
+/// A slider's track and knob, relative to the screen's height (a 6 px track and a 22 px knob
+/// on the 820 of the design this look follows).
+const TRACK_THICKNESS: f32 = 0.0073;
+const KNOB_RADIUS: f32 = 0.0134;
+/// The entries' icon, relative to the screen's height (22 on the design's 820).
+const ROW_ICON: f32 = 0.0268;
+/// The space between an entry's icon and its text, relative to the screen's height.
+const ICON_TEXT_GAP: f32 = 0.0146;
+/// The help strip's height, its glyphs, and the spaces after a glyph and between prompts,
+/// relative to the screen's height.
+const HELP_HEIGHT: f32 = 0.0683;
+const HELP_GLYPH: f32 = 0.0341;
+const HELP_GAP: f32 = 0.0098;
+const HELP_SPACE: f32 = 0.0244;
+/// The slider's icon, relative to the screen's height, and the space after it.
+const SLIDER_ICON: f32 = 0.0293;
+const SLIDER_GAP: f32 = 0.0195;
 /// Opacity of the part of a slider's track past its value.
 pub(super) const TRACK_ALPHA: u8 = 0x50;
-/// A slider's track and knob, relative to the entries' height.
-const TRACK_THICKNESS: f32 = 0.12;
-const KNOB_RADIUS: f32 = 0.24;
-/// A round button's diameter, relative to the entries' height. The sliders'
-/// rows are as tall as the buttons' row: easy to hit with a finger.
-const BUTTON_SCALE: f32 = 1.21;
-/// The space between two round buttons, relative to their diameter.
-const BUTTON_GAP: f32 = 0.6;
-/// The space above and below the round buttons, relative to their diameter.
-const BUTTON_MARGIN: f32 = 0.16;
-/// A round button's icon, relative to its diameter.
-const BUTTON_ICON: f32 = 0.5;
-/// Opacity of a round button's disc when not highlighted.
-const BUTTON_ALPHA: u8 = 0x22;
-/// The ring around the selected round button: its thickness and its gap
-/// from the disc, relative to the diameter.
-const RING_WIDTH: f32 = 0.06;
-const RING_GAP: f32 = 0.05;
 
 /// What can be highlighted: an entry of the scrolling list (a slot on a
-/// save state page), a round button or a slider.
+/// save state page) or a slider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     Item(usize),
-    Button(usize),
     Slider(usize),
 }
 
@@ -449,9 +417,7 @@ pub struct Panel {
     subtitle: String,
     /// The scrolling entries.
     items: Vec<MenuItem>,
-    /// The round buttons, pinned at the bottom.
-    buttons: Vec<MenuItem>,
-    /// The sliders, under the buttons (brightness first).
+    /// The sliders, pinned at the bottom (brightness first).
     sliders: Vec<MenuItem>,
     selected: Target,
     /// What is under the mouse pointer: highlighted, not selected.
@@ -464,13 +430,10 @@ pub struct Panel {
     main_scroll: f32,
     /// How far the entries (or the slots) are scrolled, in pixels.
     scroll: f32,
-    /// The entry and the button last selected, to go back to them.
+    /// The entry last selected, to go back to it.
     item_memory: usize,
-    button_memory: usize,
-    /// The button whose function shows next to it.
-    tooltip: Option<usize>,
-    /// How far the selected button has been held down (0 to 1), for the
-    /// ones that do something else when held: its ring fills.
+    /// How far the selected entry has been held down (0 to 1), for the
+    /// ones that do something else when held: it fills.
     hold: Option<f32>,
     /// The status line above the header.
     status_bar: StatusBar,
@@ -478,6 +441,9 @@ pub struct Panel {
     row_scale: f32,
     /// Whether the main entries show their icons.
     icons: bool,
+    /// The help prompts, at the bottom (the last ones fit first), and whose glyphs they have.
+    help: Vec<HelpPrompt>,
+    glyphs: GlyphSet,
     /// What the header shows on the main page when there is no title (the
     /// system's menu): a controller, the Switch, or nothing.
     emblem: Option<Icon>,
@@ -488,6 +454,8 @@ pub struct Panel {
     /// drive), on the main page.
     status: Option<String>,
     background: Rgba,
+    /// What the sliders are filled with.
+    accent: Rgba,
     title_element: Element,
     text: Element,
     small: Element,
@@ -497,7 +465,7 @@ impl Panel {
     pub fn new(
         theme: &MenuTheme,
         screen: (u32, u32),
-        fonts: &mut Fonts,
+        _fonts: &mut Fonts,
         title: &str,
         subtitle: &str,
         items: Vec<MenuItem>,
@@ -508,14 +476,13 @@ impl Panel {
         } else {
             1.0
         };
-        let base = width.min(height);
+        let base = height;
         let mut title_element = Element::new(&theme.title, scale, base * FONT_SIZE_LARGE);
         title_element.font = title_element.font.bold();
         let text = Element::new(&theme.text, scale, base * FONT_SIZE_MEDIUM);
         let small = Element::new(&theme.text_small, scale, base * FONT_SIZE_SMALL);
 
-        let letters = fonts.measure(&text.font, "S") * WIDTH_IN_LETTERS;
-        let panel_width = (width * 0.5).min(letters).max(width / 3.0);
+        let panel_width = (width * WIDTH_OF_WIDTH).max(height * WIDTH_OF_HEIGHT);
 
         let mut panel = Self {
             width: panel_width.round() as u32,
@@ -523,7 +490,6 @@ impl Panel {
             title: title.to_uppercase(),
             subtitle: subtitle.to_owned(),
             items,
-            buttons: Vec::new(),
             sliders: Vec::new(),
             selected: Target::Item(0),
             hovered: None,
@@ -532,16 +498,17 @@ impl Panel {
             main_scroll: 0.0,
             scroll: 0.0,
             item_memory: 0,
-            button_memory: 0,
-            tooltip: None,
             hold: None,
             status_bar: StatusBar::default(),
             row_scale: 1.0,
             icons: true,
+            help: Vec::new(),
+            glyphs: GlyphSet::default(),
             emblem: None,
             popup: false,
             status: None,
             background: theme.background,
+            accent: theme.accent,
             title_element,
             text,
             small,
@@ -550,28 +517,17 @@ impl Panel {
         panel
     }
 
-    /// What the quit button does (with or without saving first), if there
-    /// is one: X on any round button does it at once.
+    /// What the quit entry does (with or without saving first), if there
+    /// is one: X on it does it at once.
     pub fn quit_action(&self) -> Option<MenuAction> {
-        self.buttons
+        self.items
             .iter()
-            .filter(|button| button.enabled)
-            .map(|button| button.action)
+            .filter(|item| item.enabled)
+            .map(|item| item.action)
             .find(|action| matches!(action, MenuAction::Quit { .. }))
     }
 
-    /// The round buttons at the bottom; the first one is selected, as the
-    /// menu opens there.
-    pub fn set_buttons(&mut self, buttons: Vec<MenuItem>) {
-        self.buttons = buttons;
-        if self.buttons.is_empty() || self.page.is_some() {
-            self.fix_selection();
-        } else {
-            self.set_selected(Target::Button(0));
-        }
-    }
-
-    /// How far the selected button has been held down (None: it is not);
+    /// How far the selected entry has been held down (None: it is not);
     /// true when it changed.
     pub fn set_hold(&mut self, hold: Option<f32>) -> bool {
         let hold = hold.map(|progress| progress.clamp(0.0, 1.0));
@@ -720,7 +676,6 @@ impl Panel {
         self.selected = target;
         match target {
             Target::Item(index) if self.page.is_none() => self.item_memory = index,
-            Target::Button(index) => self.button_memory = index,
             _ => {}
         }
         self.scroll_to_selection();
@@ -731,7 +686,6 @@ impl Panel {
         match (target, &self.page) {
             (Target::Item(index), _) => self.selectable(index),
             (_, Some(_)) => false,
-            (Target::Button(index), None) => index < self.buttons.len(),
             (Target::Slider(index), None) => index < self.sliders.len(),
         }
     }
@@ -758,40 +712,27 @@ impl Panel {
         }
     }
 
-    /// Where Up and Down stop, in order: the entries, the buttons' row (at
-    /// the button last selected) and the sliders.
+    /// Where Up and Down stop, in order: the entries and the sliders.
     fn stops(&self) -> Vec<Target> {
         let mut stops: Vec<Target> = (0..self.count())
             .filter(|&index| self.selectable(index))
             .map(Target::Item)
             .collect();
         if self.page.is_none() {
-            if !self.buttons.is_empty() {
-                stops.push(Target::Button(
-                    self.button_memory.min(self.buttons.len() - 1),
-                ));
-            }
             stops.extend((0..self.sliders.len()).map(Target::Slider));
         }
         stops
     }
 
-    /// Up or Down: the previous or next stop, round (on the game's page, a
-    /// line up or down); true when it changed.
+    /// Up or Down: the previous or next stop, round; true when it changed.
     pub fn move_selection(&mut self, delta: i32) -> bool {
-        if matches!(self.page, Some(Page::Info(_))) {
-            return self.scroll_by(delta as f32 * self.small.font.line_height * 2.0);
-        }
         let stops = self.stops();
         if stops.is_empty() {
             return false;
         }
         let current = stops
             .iter()
-            .position(|stop| match (stop, self.selected) {
-                (Target::Button(_), Target::Button(_)) => true,
-                (stop, selected) => *stop == selected,
-            })
+            .position(|stop| *stop == self.selected)
             .unwrap_or(0);
         let next = stops[(current as i32 + delta).rem_euclid(stops.len() as i32) as usize];
         let changed = next != self.selected;
@@ -799,24 +740,7 @@ impl Panel {
         changed
     }
 
-    /// Left or Right among the buttons; false when not on them (or at the
-    /// end).
-    pub fn move_button(&mut self, delta: i32) -> bool {
-        let Target::Button(index) = self.selected else {
-            return false;
-        };
-        let next = index
-            .saturating_add_signed(delta as isize)
-            .min(self.buttons.len().saturating_sub(1));
-        if next == index {
-            return false;
-        }
-        self.set_selected(Target::Button(next));
-        true
-    }
-
-    /// To the buttons (or the sliders) from the entries, and back; true
-    /// when it changed.
+    /// To the sliders from the entries, and back; true when it changed.
     pub fn toggle_footer(&mut self) -> bool {
         if matches!(self.selected, Target::Item(_)) {
             self.go_to_footer()
@@ -825,14 +749,9 @@ impl Panel {
         }
     }
 
-    /// To the buttons (or the first slider); true when it changed.
+    /// To the first slider; true when it changed.
     pub fn go_to_footer(&mut self) -> bool {
-        let target = if self.buttons.is_empty() {
-            Target::Slider(0)
-        } else {
-            Target::Button(self.button_memory.min(self.buttons.len() - 1))
-        };
-        self.go(target)
+        self.go(Target::Slider(0))
     }
 
     /// Back to the entry last selected; true when it changed.
@@ -850,36 +769,57 @@ impl Panel {
         true
     }
 
-    /// The entries' and the sliders' icon size: larger with taller rows.
+    /// The entries' icon size: larger with taller rows.
     fn row_icon(&self) -> f32 {
-        (self.text.letter_height * ICON_SCALE * self.row_scale / ICON_ROW_SCALE)
+        (self.screen_height * ROW_ICON * self.row_scale.sqrt())
             .round()
             .max(1.0)
     }
 
-    /// The horizontal span of the sliders' tracks: from after the icon to
-    /// before the value.
+    /// The horizontal span of the sliders' tracks: from after the icon to the
+    /// end of the row's padding.
     fn track(&self) -> (f32, f32) {
-        let padding = self.padding();
-        let inner = self.width as f32 - 2.0 * padding;
-        let start = padding + self.row_icon() + padding * ICON_GAP;
-        (start, padding + inner * TRACK_END)
+        let start = self.margin()
+            + self.padding()
+            + (self.screen_height * SLIDER_ICON).round()
+            + (self.screen_height * SLIDER_GAP).round();
+        (start, self.width as f32 - self.margin() - self.padding())
     }
 
+    /// The space at each side of the entries.
+    fn margin(&self) -> f32 {
+        (self.screen_height * SIDE_MARGIN).round()
+    }
+
+    /// The space between an entry's edge and what is in it.
     fn padding(&self) -> f32 {
-        (self.width as f32 * 0.04).max(20.0)
+        (self.screen_height * ROW_PADDING).round()
     }
 
-    /// Change the label of an entry (or a button) and whether it can be
-    /// chosen.
+    /// The thickness of the selected entry's border.
+    fn border(&self) -> f32 {
+        (self.screen_height * BORDER).round().max(2.0)
+    }
+
+    /// Change the label of an entry and whether it can be chosen.
     pub fn set_entry(&mut self, action: MenuAction, label: Option<&str>, enabled: bool) {
-        let all = self.items.iter_mut().chain(self.buttons.iter_mut());
-        for item in all.filter(|item| item.action == action) {
+        for item in self.items.iter_mut().filter(|item| item.action == action) {
             if let Some(label) = label {
                 label.clone_into(&mut item.label);
             }
             item.enabled = enabled;
         }
+    }
+
+    /// The help prompts at the bottom of the panel (none: no strip); true when they changed.
+    pub fn set_help(&mut self, prompts: Vec<HelpPrompt>, glyphs: GlyphSet) -> bool {
+        let changed = self.help != prompts || self.glyphs != glyphs;
+        self.help = prompts;
+        self.glyphs = glyphs;
+        if changed {
+            self.scroll_to_selection();
+        }
+        changed
     }
 
     /// Show or hide the icons of the main entries.
@@ -933,7 +873,7 @@ impl Panel {
         *shown = page;
         let wanted = select.unwrap_or(match self.selected {
             Target::Item(index) => index,
-            _ => 0,
+            Target::Slider(_) => 0,
         });
         self.hovered = None;
         let target = if self.selectable(wanted) {
@@ -951,16 +891,6 @@ impl Panel {
     pub fn selected_row(&self) -> Option<usize> {
         match (&self.page, self.selected) {
             (Some(Page::List(_)), Target::Item(index)) => Some(index),
-            _ => None,
-        }
-    }
-
-    /// The open page only shows something: the game's page is read
-    /// (scrolled), the controls page browsed (nothing to choose).
-    pub const fn page_shows(&self) -> Option<Shows> {
-        match &self.page {
-            Some(Page::Info(_)) => Some(Shows::Text),
-            Some(Page::Controls(_) | Page::Achievements(_)) => Some(Shows::Rows),
             _ => None,
         }
     }
@@ -997,7 +927,7 @@ impl Panel {
     /// A popup's height: its header and all its entries (no more than the
     /// screen's).
     pub fn popup_height(&self) -> u32 {
-        let height = self.header_height() + self.count() as f32 * self.pitch();
+        let height = self.header_height() + self.count() as f32 * self.pitch() + self.help_strip();
         height.min(self.screen_height).ceil() as u32
     }
 
@@ -1009,58 +939,47 @@ impl Panel {
 
     /// The height of a main entry, without its separator.
     pub fn row_height(&self) -> f32 {
-        (self.text.font.line_height * self.row_scale).round()
+        (self.screen_height * ROW_HEIGHT * self.row_scale).round()
     }
 
-    /// The height of a slider's row, without its separator: the buttons'
-    /// row's.
+    /// The height of a slider's row, without its separator: an entry's.
     fn slider_height(&self) -> f32 {
-        self.button_row_height()
+        self.row_height()
     }
 
-    /// A round button's diameter.
-    fn button_size(&self) -> f32 {
-        (self.row_height() * BUTTON_SCALE).round()
-    }
-
-    /// The height of the buttons' row (0: no buttons).
-    fn buttons_height(&self) -> f32 {
-        if self.buttons.is_empty() {
-            0.0
-        } else {
-            self.button_row_height()
-        }
-    }
-
-    /// The height of a row of round buttons.
-    fn button_row_height(&self) -> f32 {
-        (self.button_size() * (1.0 + 2.0 * BUTTON_MARGIN)).round()
-    }
-
-    /// Whether the buttons and sliders show: not on a save state page.
+    /// Whether the sliders show: not on a page.
     fn footer_shown(&self) -> bool {
-        self.page.is_none() && !(self.buttons.is_empty() && self.sliders.is_empty())
+        self.page.is_none() && !self.sliders.is_empty()
     }
 
-    /// The height of what is pinned at the bottom: the buttons' row and
-    /// the sliders, each with a separator above.
-    fn footer_height(&self) -> f32 {
-        if !self.footer_shown() {
+    /// The height of the help strip, with the separator above (none without prompts).
+    fn help_height(&self) -> f32 {
+        if self.help.is_empty() {
             return 0.0;
         }
-        let line = self.line();
-        let buttons = if self.buttons.is_empty() {
-            0.0
+        self.help_strip()
+    }
+
+    /// The height the help strip takes when it is there.
+    fn help_strip(&self) -> f32 {
+        self.line() + (self.screen_height * HELP_HEIGHT).round()
+    }
+
+    /// The height of what is pinned at the bottom: the sliders, each with a
+    /// separator above, then the help.
+    fn footer_height(&self) -> f32 {
+        let sliders = if self.footer_shown() {
+            self.sliders.len() as f32 * (self.line() + self.slider_height())
         } else {
-            line + self.buttons_height()
+            0.0
         };
-        buttons + self.sliders.len() as f32 * (line + self.slider_height())
+        sliders + self.help_height()
     }
 
     /// Where the scrolling entries are: from under the header to the
     /// footer.
     fn list_area(&self) -> (f32, f32) {
-        let top = self.header_height() + self.keyboard_band() + self.summary_band();
+        let top = self.header_height();
         let end = if self.popup {
             self.popup_height() as f32
         } else {
@@ -1074,17 +993,13 @@ impl Panel {
     fn pitch(&self) -> f32 {
         match self.page {
             Some(Page::Slots(_)) => self.slot_height(),
-            Some(Page::Achievements(_)) => self.achievement_height() + self.line(),
             _ => self.row_height() + self.line(),
         }
     }
 
-    /// The height of all the current page's entries (or of the game's page).
+    /// The height of all the current page's entries.
     fn content_height(&self) -> f32 {
-        match &self.page {
-            Some(Page::Info(page)) => page.height(),
-            _ => self.count() as f32 * self.pitch(),
-        }
+        self.count() as f32 * self.pitch()
     }
 
     /// How far the current page can scroll.
@@ -1149,23 +1064,6 @@ impl Panel {
         changed
     }
 
-    /// The button highlighted (selected, or under the pointer), whose
-    /// function shows after a while.
-    pub fn highlighted_button(&self) -> Option<usize> {
-        match (&self.page, self.hovered.unwrap_or(self.selected)) {
-            (None, Target::Button(index)) => Some(index),
-            _ => None,
-        }
-    }
-
-    /// Show what a button does next to it (None: hide it); true when it
-    /// changed.
-    pub fn set_tooltip(&mut self, button: Option<usize>) -> bool {
-        let changed = button != self.tooltip;
-        self.tooltip = button;
-        changed
-    }
-
     /// What a target does (None: nothing, e.g. an empty slot to load).
     pub fn action(&self, target: Target) -> Option<MenuAction> {
         let entry = |items: &[MenuItem], index: usize| {
@@ -1187,7 +1085,6 @@ impl Panel {
                 .map(|_| MenuAction::Choice(index)),
             (Some(_), _) => None,
             (None, Target::Item(index)) => entry(&self.items, index),
-            (None, Target::Button(index)) => entry(&self.buttons, index),
             (None, Target::Slider(index)) => entry(&self.sliders, index),
         }
     }
@@ -1196,23 +1093,8 @@ impl Panel {
         self.action(self.selected)
     }
 
-    /// The round buttons' centres, and their row's top.
-    fn button_centres(&self) -> (Vec<(f32, f32)>, f32) {
-        let size = self.button_size();
-        let gap = (size * BUTTON_GAP).round();
-        let count = self.buttons.len() as f32;
-        let total = count * size + (count - 1.0).max(0.0) * gap;
-        let left = ((self.width as f32 - total) / 2.0).round();
-        let row_top = self.list_area().1 + self.line();
-        let middle = row_top + self.buttons_height() / 2.0;
-        let centres = (0..self.buttons.len())
-            .map(|index| (left + size / 2.0 + index as f32 * (size + gap), middle))
-            .collect();
-        (centres, row_top)
-    }
-
     /// What is at a point of the panel (surface coordinates), if anything.
-    pub fn target_at(&self, x: f32, y: f32) -> Option<Target> {
+    pub fn target_at(&self, _x: f32, y: f32) -> Option<Target> {
         let (top, bottom) = self.list_area();
         if y < top {
             return None;
@@ -1224,21 +1106,7 @@ impl Panel {
         if !self.footer_shown() {
             return None;
         }
-        let line = self.line();
-        let mut row_top = bottom;
-        if !self.buttons.is_empty() {
-            row_top += line + self.buttons_height();
-            if y < row_top {
-                // a finger's slack around each button
-                let reach = self.button_size() / 2.0 * 1.25;
-                let (centres, _) = self.button_centres();
-                return centres
-                    .iter()
-                    .position(|&(cx, cy)| (x - cx).hypot(y - cy) <= reach)
-                    .map(Target::Button);
-            }
-        }
-        let index = ((y - row_top) / (line + self.slider_height())) as usize;
+        let index = ((y - bottom) / (self.line() + self.slider_height())) as usize;
         (index < self.sliders.len()).then_some(Target::Slider(index))
     }
 
@@ -1329,17 +1197,12 @@ impl Panel {
         let width = self.width as f32;
         pixmap.fill(self.background.to_color());
 
-        let padding = self.padding();
+        let padding = self.margin() + self.padding();
         // the entries first: the header and the footer cover what scrolled
         // past them
         match &self.page {
             Some(Page::Slots(page)) => self.draw_slots(&mut pixmap, fonts, page, padding),
             Some(Page::List(page)) => self.draw_list(&mut pixmap, fonts, page, padding),
-            Some(Page::Info(page)) => self.draw_info(&mut pixmap, page),
-            Some(Page::Controls(page)) => self.draw_controls(&mut pixmap, fonts, page, padding),
-            Some(Page::Achievements(page)) => {
-                self.draw_achievements(&mut pixmap, fonts, page, padding);
-            }
             None => self.draw_items(&mut pixmap, fonts, padding),
         }
         self.draw_scrollbar(&mut pixmap);
@@ -1359,9 +1222,8 @@ impl Panel {
             self.line(),
             self.text.style.separator_color,
         );
-        if self.footer_shown() {
+        if self.footer_height() > 0.0 {
             self.draw_footer(&mut pixmap, fonts, padding);
-            self.draw_tooltip(&mut pixmap, fonts);
         }
         Some(pixmap)
     }
@@ -1538,22 +1400,66 @@ impl Panel {
         );
     }
 
-    /// The background of a row: the selector, the hover highlight or nothing.
+    /// The background of a row: the selected one has a darker fill and a border in the
+    /// selector's colour (and fills with the selector as it is held), the one under the
+    /// pointer a faint highlight.
     fn draw_row_background(&self, pixmap: &mut Pixmap, target: Target, y: f32, height: f32) {
-        let width = self.width as f32;
+        let (x, width) = (self.margin(), self.width as f32 - 2.0 * self.margin());
         let style = &self.text.style;
         if target == self.selected {
-            fill_selector(pixmap, y, width, height, style);
+            fill(
+                pixmap,
+                x,
+                y,
+                width,
+                height,
+                self.background.mix(style.color, SELECTED_FILL),
+            );
+            if let Some(progress) = self.hold {
+                fill(
+                    pixmap,
+                    x,
+                    y,
+                    width * progress,
+                    height,
+                    style.selector_color.with_alpha(HOVER_ALPHA),
+                );
+            }
+            let border = self.border();
+            let color = style.selector_color;
+            fill(pixmap, x, y, width, border, color);
+            fill(pixmap, x, y + height - border, width, border, color);
+            fill(pixmap, x, y + border, border, height - 2.0 * border, color);
+            fill(
+                pixmap,
+                x + width - border,
+                y + border,
+                border,
+                height - 2.0 * border,
+                color,
+            );
         } else if self.hovered == Some(target) {
             fill(
                 pixmap,
-                0.0,
+                x,
                 y,
                 width,
                 height,
                 style.selector_color.with_alpha(HOVER_ALPHA),
             );
         }
+    }
+
+    /// The separator under a row, as wide as the rows.
+    fn separator(&self, pixmap: &mut Pixmap, y: f32) {
+        fill(
+            pixmap,
+            self.margin(),
+            y,
+            self.width as f32 - 2.0 * self.margin(),
+            self.line(),
+            self.text.style.separator_color,
+        );
     }
 
     /// The colour of a row's text and icons.
@@ -1590,11 +1496,9 @@ impl Panel {
         let inner = width - 2.0 * padding;
         let line = self.line();
         let row_height = self.row_height();
-        let style = &self.text.style;
-        // icons as tall as capital letters plus a bit (with the rows), then a gap
         let icon_size = self.row_icon();
         let text_x = if self.icons {
-            padding + icon_size + padding * ICON_GAP
+            padding + icon_size + self.icon_gap()
         } else {
             padding
         };
@@ -1611,12 +1515,7 @@ impl Panel {
                 draw_icon(pixmap, icon, icon_size, (padding, top), color);
             }
             let label_width = inner - (text_x - padding);
-            let (font, label) = fonts.fit(
-                &self.text.font,
-                &item.label.to_uppercase(),
-                label_width,
-                0.7,
-            );
+            let (font, label) = fonts.fit(&self.text.font, &item.label, label_width, 0.7);
             fonts.draw(
                 pixmap,
                 &font,
@@ -1631,9 +1530,14 @@ impl Panel {
                 color,
             );
             y += row_height;
-            fill(pixmap, 0.0, y, width, line, style.separator_color);
+            self.separator(pixmap, y);
             y += line;
         }
+    }
+
+    /// The space between an entry's icon and its text.
+    fn icon_gap(&self) -> f32 {
+        (self.screen_height * ICON_TEXT_GAP).round()
     }
 
     /// A page of choices: a check mark (in the icons' column) on the current
@@ -1644,20 +1548,20 @@ impl Panel {
         let line = self.line();
         let row_height = self.row_height();
         let icon_size = self.row_icon();
-        let text_x = padding + icon_size + padding * ICON_GAP;
+        let text_x = padding + icon_size + self.icon_gap();
         let (rows, mut y) = self.shown_rows();
         for index in rows {
             let row = &page.rows[index];
-            let label = row.label.to_uppercase();
+            let label = row.label.clone();
             match row.kind {
                 RowKind::Header => {
                     // a band across the panel, its name on the left, bigger than the
                     // small text and in the entries' colour
                     fill(
                         pixmap,
-                        0.0,
+                        self.margin(),
                         y,
-                        width,
+                        width - 2.0 * self.margin(),
                         row_height,
                         self.text.style.separator_color,
                     );
@@ -1706,17 +1610,15 @@ impl Panel {
                 }
             }
             y += row_height;
-            fill(pixmap, 0.0, y, width, line, self.text.style.separator_color);
+            self.separator(pixmap, y);
             y += line;
         }
     }
 
-    /// What is pinned at the bottom: the round buttons, then the sliders,
-    /// each under a separator.
+    /// What is pinned at the bottom: the sliders, each under a separator.
     fn draw_footer(&self, pixmap: &mut Pixmap, fonts: &mut Fonts, padding: f32) {
         let width = self.width as f32;
         let line = self.line();
-        let style = &self.text.style;
         let mut y = self.list_area().1;
         fill(
             pixmap,
@@ -1726,14 +1628,14 @@ impl Panel {
             self.screen_height - y,
             self.background,
         );
-        if !self.buttons.is_empty() {
-            fill(pixmap, 0.0, y, width, line, style.separator_color);
-            y += line + self.buttons_height();
-            self.draw_buttons(pixmap);
-        }
         let height = self.slider_height();
-        for (index, slider) in self.sliders.iter().enumerate() {
-            fill(pixmap, 0.0, y, width, line, style.separator_color);
+        let shown = if self.footer_shown() {
+            self.sliders.as_slice()
+        } else {
+            &[]
+        };
+        for (index, slider) in shown.iter().enumerate() {
+            self.separator(pixmap, y);
             y += line;
             let target = Target::Slider(index);
             self.draw_row_background(pixmap, target, y, height);
@@ -1744,7 +1646,7 @@ impl Panel {
                 MenuAction::Slider(SliderKind::Volume) => Icon::volume(value),
                 _ => Icon::Sun,
             };
-            let size = self.row_icon();
+            let size = (self.screen_height * SLIDER_ICON).round();
             draw_icon(
                 pixmap,
                 icon,
@@ -1753,153 +1655,90 @@ impl Panel {
                 color,
             );
             // muted: the slider faded, its value kept
-            let slider_color = if slider.muted {
-                color.with_alpha(DISABLED_ALPHA.min((color.0 & 0xff) as u8))
+            let (color, accent) = if slider.muted {
+                let faded =
+                    |color: Rgba| color.with_alpha(DISABLED_ALPHA.min((color.0 & 0xff) as u8));
+                (faded(color), faded(color))
             } else {
-                color
+                (color, self.accent)
             };
-            self.draw_slider(pixmap, fonts, value, (y, height), slider_color);
+            self.draw_slider(pixmap, value, (y, height), (color, accent));
             y += height;
         }
+        self.draw_help(pixmap, fonts, y);
     }
 
-    /// The round buttons: a faint disc with the icon, the selector's
-    /// colours when selected.
-    fn draw_buttons(&self, pixmap: &mut Pixmap) {
-        let style = &self.text.style;
-        let size = self.button_size();
-        let icon_size = (size * BUTTON_ICON).round().max(1.0);
-        let (centres, _) = self.button_centres();
-        for (index, (button, &(cx, cy))) in self.buttons.iter().zip(&centres).enumerate() {
-            let target = Target::Button(index);
-            let selected = target == self.selected;
-            let disc = if selected {
-                style.selector_color
-            } else {
-                style.color.with_alpha(BUTTON_ALPHA)
-            };
-            fill_circle(pixmap, (cx, cy), size / 2.0, disc);
-            if selected {
-                // a ring in the text's colour around it: it stands out whatever
-                // the theme's selector; held down, it fills clockwise from the
-                // top over a faint one
-                let width = (size * RING_WIDTH).max(2.0).round();
-                let radius = size / 2.0 + (size * RING_GAP).max(2.0).round() + width / 2.0;
-                match self.hold {
-                    Some(progress) => {
-                        let faint = style.color.with_alpha(BUTTON_ALPHA);
-                        stroke_circle(pixmap, (cx, cy), radius, width, faint);
-                        stroke_arc(pixmap, (cx, cy), radius, width, progress, style.color);
-                    }
-                    None => stroke_circle(pixmap, (cx, cy), radius, width, style.color),
-                }
-            }
-            if !selected && self.hovered == Some(target) {
-                fill_circle(
-                    pixmap,
-                    (cx, cy),
-                    size / 2.0,
-                    style.selector_color.with_alpha(HOVER_ALPHA),
-                );
-            }
-            if let Some(icon) = Icon::for_action(button.action) {
-                // the play triangle looks centred a bit to the right
-                let nudge = if button.action == MenuAction::Continue {
-                    icon_size * 0.06
-                } else {
-                    0.0
-                };
-                draw_icon(
-                    pixmap,
-                    icon,
-                    icon_size,
-                    (cx - icon_size / 2.0 + nudge, cy - icon_size / 2.0),
-                    self.row_color(target, button.enabled),
-                );
-            }
+    /// The help prompts, right-aligned in a strip under a separator at `y`; the first ones
+    /// are left out when they do not all fit.
+    fn draw_help(&self, pixmap: &mut Pixmap, fonts: &mut Fonts, y: f32) {
+        if self.help.is_empty() {
+            return;
         }
-    }
-
-    /// What the highlighted button does, in a bubble above it.
-    fn draw_tooltip(&self, pixmap: &mut Pixmap, fonts: &mut Fonts) {
-        let Some(button) = self
-            .tooltip
-            .and_then(|index| self.buttons.get(index).map(|b| (index, b)))
-        else {
-            return;
-        };
-        let (index, button) = button;
-        let (centres, row_top) = self.button_centres();
-        let Some(&(cx, _)) = centres.get(index) else {
-            return;
-        };
-        let style = &self.text.style;
+        self.separator(pixmap, y);
+        let top = y + self.line();
+        let height = (self.screen_height * HELP_HEIGHT).round();
+        let glyph = (self.screen_height * HELP_GLYPH).round();
+        let gap = (self.screen_height * HELP_GAP).round();
+        let space = (self.screen_height * HELP_SPACE).round();
         let font = &self.small.font;
-        let margin = self.padding() / 2.0;
-        let pad = (self.small.letter_height * 0.8).round();
-        let (font, label) = fonts.fit(
-            font,
-            &button.label,
-            self.width as f32 - 2.0 * (margin + pad),
-            0.8,
-        );
-        let text_width = fonts.measure(&font, &label).ceil();
-        let width = text_width + 2.0 * pad;
-        let height = (font.line_height + pad * 0.5).round();
-        let arrow = (height * 0.3).round();
-        // above the button, inside the panel
-        let left = (cx - width / 2.0)
-            .clamp(margin, (self.width as f32 - margin - width).max(margin))
-            .round();
-        // over the selected button's ring, the arrow's tip clear of it
-        let size = self.button_size();
-        let gap = (size * RING_GAP).max(2.0).round();
-        let ring = gap + (size * RING_WIDTH).max(2.0).round();
-        let circle_top = row_top + (self.buttons_height() - size) / 2.0 - ring;
-        let bottom = (circle_top - gap - arrow * 0.8).round();
-        let top = bottom - height;
-        let color = style.selector_color;
-        if let Some(path) = rounded_rect(left, top, width, height, height * 0.3) {
-            fill_path(pixmap, &path, color);
+        let labels: Vec<String> = self.help.iter().map(|p| sentence_case(&p.label)).collect();
+        let widths: Vec<f32> = labels
+            .iter()
+            .map(|label| glyph + gap + fonts.measure(font, label).ceil())
+            .collect();
+        let room = self.width as f32 - 2.0 * (self.margin() + self.padding());
+        // from the last prompt backwards while there is room
+        let mut first = labels.len();
+        let mut used = 0.0;
+        while first > 0 {
+            let next = used + widths[first - 1] + if used > 0.0 { space } else { 0.0 };
+            if next > room && first < labels.len() {
+                break;
+            }
+            used = next;
+            first -= 1;
         }
-        let mut builder = PathBuilder::new();
-        builder.move_to(cx - arrow, bottom - 1.0);
-        builder.line_to(cx + arrow, bottom - 1.0);
-        builder.line_to(cx, bottom + arrow * 0.8);
-        builder.close();
-        if let Some(path) = builder.finish() {
-            fill_path(pixmap, &path, color);
+        let mut x = self.width as f32 - self.margin() - self.padding() - used;
+        for (prompt, (label, width)) in self.help.iter().zip(labels.iter().zip(&widths)).skip(first)
+        {
+            if let Some(image) =
+                prompt
+                    .glyph
+                    .render(self.glyphs, glyph as u32, self.text.style.color)
+            {
+                let at = (
+                    x.round() as i32,
+                    (top + (height - glyph) / 2.0).round() as i32,
+                );
+                crate::ui::blit(pixmap, &image, at);
+            }
+            let label_width = width - glyph - gap;
+            fonts.draw(
+                pixmap,
+                font,
+                label,
+                TextBox {
+                    x: x + glyph + gap,
+                    y: top,
+                    width: label_width + 1.0,
+                    height,
+                    align: Align::Left,
+                },
+                self.small.style.color,
+            );
+            x += width + space;
         }
-        fonts.draw(
-            pixmap,
-            &font,
-            &label,
-            TextBox {
-                x: left + pad,
-                y: top,
-                width: text_width + 1.0,
-                height,
-                align: Align::Left,
-            },
-            style.selected_color,
-        );
     }
 
-    /// A slider like ES's: a line, filled up to the value, with a knob, and
-    /// the value in percent after it.
-    fn draw_slider(
-        &self,
-        pixmap: &mut Pixmap,
-        fonts: &mut Fonts,
-        value: f32,
-        row: (f32, f32),
-        color: Rgba,
-    ) {
+    /// A slider like the Switch's: a thin track, filled in the accent up to the value, with a
+    /// round knob.
+    fn draw_slider(&self, pixmap: &mut Pixmap, value: f32, row: (f32, f32), colors: (Rgba, Rgba)) {
         let (y, height) = row;
+        let (color, accent) = colors;
         let (start, end) = self.track();
         let middle = y + height / 2.0;
-        let thickness = (self.row_height() * TRACK_THICKNESS).max(3.0).round();
-        let knob = (self.row_height() * KNOB_RADIUS).max(6.0);
+        let thickness = (self.screen_height * TRACK_THICKNESS).max(3.0).round();
+        let knob = (self.screen_height * KNOB_RADIUS).max(6.0);
         let filled = start + (end - start) * value.clamp(0.0, 1.0);
         fill(
             pixmap,
@@ -1915,25 +1754,9 @@ impl Panel {
             middle - thickness / 2.0,
             filled - start,
             thickness,
-            color,
+            accent,
         );
         fill_circle(pixmap, (filled, middle), knob, color);
-        let padding = self.padding();
-        let inner = self.width as f32 - 2.0 * padding;
-        let value_x = padding + inner * VALUE_START;
-        fonts.draw(
-            pixmap,
-            &self.small.font,
-            &format!("{}%", (value * 100.0).round() as u32),
-            TextBox {
-                x: value_x,
-                y,
-                width: padding + inner - value_x,
-                height,
-                align: Align::Right,
-            },
-            color,
-        );
     }
 
     /// The save state slots: preview on the left, slot and date on the right.
@@ -2026,73 +1849,6 @@ fn fill_circle(pixmap: &mut Pixmap, centre: (f32, f32), radius: f32, color: Rgba
     }
 }
 
-/// A circle's outline, `width` thick.
-fn stroke_circle(pixmap: &mut Pixmap, centre: (f32, f32), radius: f32, width: f32, color: Rgba) {
-    if let Some(path) = PathBuilder::from_circle(centre.0, centre.1, radius) {
-        let mut paint = Paint::default();
-        paint.set_color(color.to_color());
-        paint.anti_alias = true;
-        let stroke = tiny_skia::Stroke {
-            width,
-            ..tiny_skia::Stroke::default()
-        };
-        pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
-    }
-}
-
-/// An arc of a circle, clockwise from the top over `fraction` of the turn.
-fn stroke_arc(
-    pixmap: &mut Pixmap,
-    centre: (f32, f32),
-    radius: f32,
-    width: f32,
-    fraction: f32,
-    color: Rgba,
-) {
-    if fraction <= 0.0 {
-        return;
-    }
-    // cubic Béziers of at most a quarter turn each
-    let sweep = fraction.min(1.0) * std::f32::consts::TAU;
-    let segments = (sweep / std::f32::consts::FRAC_PI_2).ceil();
-    let step = sweep / segments;
-    let handle = radius * 4.0 / 3.0 * (step / 4.0).tan();
-    let at = |angle: f32| {
-        let (sin, cos) = angle.sin_cos();
-        (centre.0 + radius * sin, centre.1 - radius * cos)
-    };
-    let mut builder = PathBuilder::new();
-    let (x, y) = at(0.0);
-    builder.move_to(x, y);
-    for index in 0..segments as u32 {
-        let start = index as f32 * step;
-        let end = start + step;
-        let ((x0, y0), (x1, y1)) = (at(start), at(end));
-        // the tangents, clockwise in screen coordinates
-        let (sin0, cos0) = start.sin_cos();
-        let (sin1, cos1) = end.sin_cos();
-        builder.cubic_to(
-            x0 + handle * cos0,
-            y0 + handle * sin0,
-            x1 - handle * cos1,
-            y1 - handle * sin1,
-            x1,
-            y1,
-        );
-    }
-    if let Some(path) = builder.finish() {
-        let mut paint = Paint::default();
-        paint.set_color(color.to_color());
-        paint.anti_alias = true;
-        let stroke = tiny_skia::Stroke {
-            width,
-            line_cap: tiny_skia::LineCap::Round,
-            ..tiny_skia::Stroke::default()
-        };
-        pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
-    }
-}
-
 pub(super) fn fill_path(pixmap: &mut Pixmap, path: &tiny_skia::Path, color: Rgba) {
     let mut paint = Paint::default();
     paint.set_color(color.to_color());
@@ -2128,6 +1884,17 @@ pub(super) fn rounded_rect(
     builder.quad_to(x, y, x + r, y);
     builder.close();
     builder.finish()
+}
+
+/// "CLOSE" as "Close": the translations come in ES's capitals.
+fn sentence_case(label: &str) -> String {
+    let mut chars = label.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first
+            .to_uppercase()
+            .chain(chars.flat_map(char::to_lowercase))
+            .collect()
+    })
 }
 
 /// An icon, `size` pixels square, at `at` (its top left corner).
@@ -2200,42 +1967,14 @@ fn fill(pixmap: &mut Pixmap, x: f32, y: f32, width: f32, height: f32, color: Rgb
     }
 }
 
-/// The selector bar: the theme's selector colour, or its gradient.
-fn fill_selector(pixmap: &mut Pixmap, y: f32, width: f32, height: f32, style: &TextStyle) {
-    let Some(rect) = Rect::from_xywh(0.0, y, width, height) else {
-        return;
-    };
-    let paint = selector_paint(style, (0.0, y, width, height));
-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// What paints the selector over a rectangle (x, y, width, height): the
-/// theme's selector colour, or its gradient.
-pub(super) fn selector_paint(
-    style: &TextStyle,
-    (x, y, width, height): (f32, f32, f32, f32),
-) -> Paint<'static> {
-    let start: Color = style.selector_color.to_color();
-    let end: Color = style.selector_color_end.to_color();
-    let mut paint = Paint::default();
-    if start == end {
-        paint.set_color(start);
-    } else {
-        let (from, to) = if style.selector_gradient_type == "horizontal" {
-            (Point::from_xy(x, y), Point::from_xy(x + width, y))
-        } else {
-            (Point::from_xy(x, y), Point::from_xy(x, y + height))
-        };
-        match LinearGradient::new(
-            from,
-            to,
-            vec![GradientStop::new(0.0, start), GradientStop::new(1.0, end)],
-            SpreadMode::Pad,
-            Transform::identity(),
-        ) {
-            Some(shader) => paint.shader = shader,
-            None => paint.shader = Shader::SolidColor(start),
-        }
+    #[test]
+    fn labels_come_in_sentence_case() {
+        assert_eq!(sentence_case("CLOSE"), "Close");
+        assert_eq!(sentence_case("ATRÁS"), "Atrás");
+        assert_eq!(sentence_case(""), "");
     }
-    paint
 }

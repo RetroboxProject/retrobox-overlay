@@ -1,11 +1,6 @@
 # retrobox-overlay: fr
-menu-continue = Continuer
 menu-save-state = Sauvegarder l'état
 menu-load-state = Charger l'état
-menu-manual = Manuel d'instructions
-menu-info = Fiche du jeu
-menu-controls = Commandes
-menu-achievements = Succès
 menu-disc-tray = Ouvrir/fermer le tiroir
 menu-open-tray = Ouvrir le tiroir
 menu-close-tray = Fermer le tiroir
@@ -22,7 +17,6 @@ menu-system = Système
 menu-standby = Mode veille
 menu-reboot = Redémarrer
 menu-poweroff = Éteindre
-menu-power-options = Éteindre…
 power-title = Options d'alimentation
 menu-performance = Profil de performances
 menu-brightness = Luminosité
@@ -50,11 +44,7 @@ help-back = RETOUR
 help-close = FERMER
 help-adjust = RÉGLER
 help-mute = MUET
-help-zoom = ZOOM
-help-zoom-in = ZOOM AVANT
-help-zoom-out = ZOOM ARRIÈRE
 help-move = DÉPLACER
-help-page = PAGE
 
 menu-audio = Audio
 audio-output = Périphérique de sortie
@@ -68,33 +58,12 @@ osk-accents = Accents
 
 # the task screen: installing and downloading what Retrobox needs ({ $label } is
 # the emulator or content's name)
-help-scroll = DÉFILER
 help-cancel = ANNULER
 
-# the game's page, the time played (the menu's status line), the controls page
-info-developer = Développeur
-info-publisher = Éditeur
-info-released = Sortie
-info-genre = Genre
-info-players = Joueurs
-info-rating = Note
-info-play-count = Parties jouées
-info-play-time = Temps de jeu
+# the time played (the menu's status line)
 break-title = Une pause ?
 break-text = Vous jouez depuis { $time }. Reposez vos yeux et étirez-vous un peu.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
-controls-pointer = Pointeur de la souris
-controls-wheel = Molette de la souris
-controls-click-left = Clic gauche
-controls-click-right = Clic droit
-controls-click-middle = Clic du milieu
-controls-command = Commande
-controls-hold = maintenir
 
-# the achievements page (RetroAchievements)
-achievements-loading = Chargement des succès…
-achievements-failed = Impossible de joindre RetroAchievements
-achievements-none = Ce jeu n'a pas de succès
-achievements-summary = { $earned } sur { $total } · { $points } sur { $max } points

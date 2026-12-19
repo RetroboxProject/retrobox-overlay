@@ -9,8 +9,6 @@
 //! * the clock, in a corner on the other side, redrawn once a second (or
 //!   the small one, in the panel's status line, with the network and the
 //!   battery, read again once a second);
-//! * the manual, when opened: a page over the whole screen (see
-//!   `manual_view.rs`);
 //! * the help prompts, at the bottom like EmulationStation's, inside the dim.
 //!
 //! Where the display can (Wayland's `wp_alpha_modifier`, KWin 6.1+ and labwc
@@ -65,13 +63,10 @@ use x11rb::connection::Connection as _;
 use x11rb::protocol::Event as XEvent;
 use x11rb::protocol::xproto::{self, NotifyDetail, NotifyMode};
 
-use crate::achievements::{Account, GameId};
 use crate::config::{self, Config, OskView, Side, TakeKeyboard, VerticalPosition};
-use crate::controls::Mapping;
 use crate::emulator::{EmuAction, Emulator, Request, Typist};
 use crate::i18n::Translator;
 use crate::input::{self, Input, Nav, Pad};
-use crate::manual::Manual;
 use crate::playtime::PlayClock;
 use crate::savestates::StateMode;
 use crate::sound::{Sound, Sounds};
@@ -87,13 +82,11 @@ use crate::toast::Toast;
 use crate::trace::{self, trace};
 use crate::ui::audio::AudioMenu;
 use crate::ui::clock::Clock;
-use crate::ui::help::{Help, Prompt};
+use crate::ui::glyphs::Glyph;
 use crate::ui::icons::Icon;
 use crate::ui::layout::Layout;
 use crate::ui::osk::{Action as OskAction, Direction, Labels, Osk};
-use crate::ui::panel::{
-    InfoSheet, MIN_SCROLL, MenuAction, MenuItem, Panel, Shows, StatusBar, Target,
-};
+use crate::ui::panel::{HelpPrompt, MIN_SCROLL, MenuAction, MenuItem, Panel, StatusBar, Target};
 use crate::ui::power::{self, PowerRow};
 use crate::ui::states::StatesMenu;
 use crate::ui::text::Fonts;
@@ -102,13 +95,10 @@ use nix::sys::inotify::{AddWatchFlags, InitFlags, Inotify};
 use retrobox_input::press::TAP_MAX;
 use retrobox_input::{es_settings, launch, paths};
 
-mod achievements_view;
 mod display;
-mod manual_view;
 mod toast_view;
 
-use display::{Display, FRAME_WAIT, Piece, Spec, Sub, SurfaceId, X11};
-use manual_view::ManualState;
+use display::{Display, FRAME_WAIT, Piece, Spec, SurfaceId, X11};
 
 const FRAME: Duration = Duration::from_millis(16);
 /// How long a controller direction is held before it repeats, and how often
@@ -145,7 +135,7 @@ fn slider_label(translator: &Translator, kind: SliderKind) -> String {
 /// How the overlay was left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
-    /// Back to what was on screen: "Continue", back, the shortcut that opened
+    /// Back to what was on screen: back, the shortcut that opened
     /// the overlay again, a click outside, another window taking the focus.
     Back,
     /// An emulator action, done once the overlay is gone.
@@ -159,8 +149,6 @@ pub enum Outcome {
     QuitUnsaved,
     /// Sleep, restart or turn off, once the overlay is gone.
     Power(PowerAction),
-    /// The power options' popup, once the overlay is gone (see `--power`).
-    PowerOptions,
     /// The on-screen keyboard's overlay key: the overlay opens once the
     /// keyboard is gone.
     Overlay,
@@ -179,8 +167,6 @@ impl Outcome {
 pub enum PowerOptions {
     /// Nowhere (nothing can do them).
     None,
-    /// The System page's first row opens their popup.
-    Row,
     /// The overlay is their popup (`--power`): the entries are the options,
     /// in the middle of the screen.
     Popup,
@@ -195,8 +181,6 @@ pub struct Content {
     /// What the header shows when there is no title (the system's menu).
     pub emblem: Option<Icon>,
     pub items: Vec<MenuItem>,
-    /// The round buttons under the entries (continue, quit, System).
-    pub buttons: Vec<MenuItem>,
     /// What the System page offers besides the power options.
     pub power: Vec<PowerAction>,
     /// Where the power options (sleep, restart, turn off) are.
@@ -212,16 +196,8 @@ pub struct Content {
     pub emulator: Emulator,
     /// The save and load pages, when the emulator's states can be managed.
     pub states: Option<StatesMenu>,
-    /// The game's manual, when it has one that can be shown.
-    pub manual: Option<Manual>,
-    /// The game's page, when something is known about it.
-    pub info: Option<InfoSheet>,
-    /// What the game's pad-to-keyboard profile does (the controls page).
-    pub mappings: Vec<Mapping>,
     /// The time played, while a game runs.
     pub play: Option<PlayClock>,
-    /// The `RetroAchievements` account and the game, when it has achievements.
-    pub cheevos: Option<(Account, GameId)>,
     /// For the texts that change while the menu is open (the disc line).
     pub translator: Translator,
     /// When the process started, to log how long the menu took to show.
@@ -326,11 +302,6 @@ struct State {
     /// When the on-screen keyboard started to slide out.
     closing: Option<Instant>,
     clock: Option<(Clock, Piece)>,
-    /// The help style, at this screen's size.
-    help: Option<Help>,
-    /// The menu's help prompts, on the dim.
-    menu_help: Option<Sub>,
-    manual: ManualState,
     /// The toast mode's card.
     toast: Option<toast_view::Shown>,
     /// The controller direction held, repeating like a held key.
@@ -346,7 +317,6 @@ struct State {
     stick_volume: bool,
     /// What the menu's help prompts were drawn for (a page open, what kind
     /// of thing selected).
-    menu_help_shown: Option<(bool, Focus, bool, bool)>,
     /// Redraws put off until the compositor shows the last frame.
     late: Late,
     frames: Frames,
@@ -362,10 +332,6 @@ struct State {
     list: Option<ListKind>,
     /// The menu's sounds.
     sounds: Sounds,
-    /// The achievements, once asked for.
-    cheevos: achievements_view::Cheevos,
-    /// The button whose function is to show, and the timer that shows it.
-    tooltip: Option<(usize, RegistrationToken)>,
     /// The button (or finger) held on the panel, and what it turned into.
     press: Option<Press>,
     /// The finger touching the screen (one at a time).
@@ -414,29 +380,22 @@ const DRAG_THRESHOLD: f32 = 0.3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Focus {
     Item,
-    Button,
     /// Quit, which saves first unless it is held.
     Quit,
     Slider,
     /// The volume's slider: A mutes it.
     Volume,
-    /// A page that only shows something.
-    Page(Shows),
 }
 
 impl Focus {
     fn of(panel: &Panel) -> Self {
-        if let Some(shows) = panel.page_shows() {
-            return Self::Page(shows);
-        }
         match panel.selected() {
-            Target::Item(_) => Self::Item,
-            Target::Button(_)
+            Target::Item(_)
                 if panel.selected_action() == Some(MenuAction::Quit { autosave: true }) =>
             {
                 Self::Quit
             }
-            Target::Button(_) => Self::Button,
+            Target::Item(_) => Self::Item,
             Target::Slider(_)
                 if panel.selected_action() == Some(MenuAction::Slider(SliderKind::Volume)) =>
             {
@@ -446,9 +405,6 @@ impl Focus {
         }
     }
 }
-
-/// How long a round button stays highlighted before its function shows.
-const TOOLTIP_DELAY: Duration = Duration::from_millis(1200);
 
 /// The list pages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -535,7 +491,7 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
     let mut event_loop: EventLoop<'static, State> =
         EventLoop::try_new().context("cannot create the event loop")?;
     let handle = event_loop.handle();
-    let mut display = match connect_wayland(&handle, content.config.compositor_scaling) {
+    let mut display = match connect_wayland(&handle) {
         Ok(display) => display,
         Err(wayland) => {
             log::info!("{wayland:#}: trying X11");
@@ -582,9 +538,6 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
         typist: None,
         closing: None,
         clock: None,
-        help: None,
-        menu_help: None,
-        manual: ManualState::default(),
         toast,
         repeat: None,
         quit_hold: None,
@@ -594,7 +547,6 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
         press: None,
         finger: None,
         stick_volume: es_settings::right_stick_volume(),
-        menu_help_shown: None,
         late: Late::default(),
         frames: Frames::default(),
         audio: None,
@@ -602,8 +554,6 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
         audio_rows: Vec::new(),
         power_rows: Vec::new(),
         list: None,
-        cheevos: achievements_view::Cheevos::default(),
-        tooltip: None,
         brightness_settled: false,
         controls: None,
     };
@@ -644,13 +594,10 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
 }
 
 /// The Wayland compositor, if it has what the overlay needs.
-fn connect_wayland(
-    handle: &LoopHandle<'static, State>,
-    compositor_scaling: bool,
-) -> Result<Display> {
+fn connect_wayland(handle: &LoopHandle<'static, State>) -> Result<Display> {
     let conn = Connection::connect_to_env().context("no Wayland compositor")?;
     let (globals, queue) = registry_queue_init(&conn).context("cannot list the Wayland globals")?;
-    let wl = display::bind_wayland(conn.clone(), &globals, queue.handle(), compositor_scaling)?;
+    let wl = display::bind_wayland(conn.clone(), &globals, queue.handle())?;
     WaylandSource::new(conn, queue)
         .insert(handle.clone())
         .map_err(|err| anyhow!("cannot watch the Wayland socket: {}", err.error))?;
@@ -840,7 +787,6 @@ impl State {
             &self.content.subtitle,
             std::mem::take(&mut self.content.items),
         );
-        panel.set_buttons(std::mem::take(&mut self.content.buttons));
         panel.set_icons(config.icons);
         panel.set_emblem(self.content.emblem);
         panel.set_row_scale(config.row_scale);
@@ -896,8 +842,6 @@ impl State {
             self.schedule_clock();
         }
 
-        self.help = Some(Help::new(&self.content.theme, (width, height)));
-        self.menu_help = Sub::new(&mut self.display, &self.dim, false, true);
         self.gather_controls();
         self.draw_menu_help();
         self.schedule_status();
@@ -916,9 +860,8 @@ impl State {
     }
 
     /// The power options' popup: the panel, as tall as its entries, in the
-    /// middle of the screen; it fades in (see animate), with the help.
+    /// middle of the screen; it fades in (see animate).
     fn create_popup(&mut self, mut panel: Panel) {
-        let (width, height) = self.dim.size;
         panel.set_popup();
         let piece = self.display.create_piece(Spec {
             anchor: Anchor::empty(),
@@ -928,8 +871,6 @@ impl State {
             fade: true,
         });
         self.panel = Some((panel, piece));
-        self.help = Some(Help::new(&self.content.theme, (width, height)));
-        self.menu_help = Sub::new(&mut self.display, &self.dim, false, true);
         self.draw_menu_help();
         self.started = Some(Instant::now());
         self.handle
@@ -1039,11 +980,6 @@ impl State {
             piece.commit();
         }
         self.dim.set_opacity(&self.display, t);
-        if let Some(help) = &self.menu_help {
-            help.set_opacity(t);
-            help.commit();
-        }
-        // a subsurface's state takes effect with its parent's
         self.dim.commit();
         let popup = self.popup();
         if let Some((panel, piece)) = &mut self.panel {
@@ -1135,7 +1071,6 @@ impl State {
     }
 
     fn draw_panel(&mut self) {
-        self.watch_tooltip();
         if let Some((panel, piece)) = &mut self.panel {
             if piece.size.1 == 0 {
                 return;
@@ -1218,42 +1153,6 @@ impl State {
         .max(Duration::from_millis(1))
     }
 
-    /// A round button highlighted: its function shows after a while;
-    /// anything else highlighted hides it.
-    fn watch_tooltip(&mut self) {
-        let Some((panel, _)) = self.panel.as_mut() else {
-            return;
-        };
-        let button = panel.highlighted_button();
-        if self.tooltip.map(|(index, _)| index) == button {
-            return;
-        }
-        if let Some((_, token)) = self.tooltip.take() {
-            self.handle.remove(token);
-        }
-        panel.set_tooltip(None);
-        let Some(index) = button else {
-            return;
-        };
-        let token = self.handle.insert_source(
-            Timer::from_duration(TOOLTIP_DELAY),
-            move |_, &mut (), state| {
-                let shown = state
-                    .panel
-                    .as_mut()
-                    .is_some_and(|(panel, _)| panel.set_tooltip(Some(index)));
-                if shown {
-                    state.draw_panel();
-                }
-                TimeoutAction::Drop
-            },
-        );
-        match token {
-            Ok(token) => self.tooltip = Some((index, token)),
-            Err(err) => log::debug!("no tooltip timer: {}", err.error),
-        }
-    }
-
     fn draw_clock(&mut self) {
         if let Some((clock, piece)) = &mut self.clock {
             if piece.size.0 == 0 {
@@ -1274,81 +1173,50 @@ impl State {
         }
     }
 
-    /// The menu's help prompts, as ES's menus have them, in the part of the
-    /// screen the panel leaves free.
+    /// The menu's help prompts, at the bottom of the panel: what the selection can do, with the
+    /// most important last (they are the ones that stay when there is no room for all).
     fn draw_menu_help(&mut self) {
-        let (Some(help), Some(sub), Some((panel, _))) = (
-            self.help.as_mut(),
-            self.menu_help.as_mut(),
-            self.panel.as_ref(),
-        ) else {
+        let Some((panel, _)) = self.panel.as_mut() else {
             return;
         };
-        // the same prompts as shown: nothing to draw again
         let focus = Focus::of(panel);
         let audio = self.audio.as_ref().is_some_and(|hub| hub.lists_devices());
-        let quit = panel.quit_action().is_some();
-        let shown = (panel.page_open(), focus, audio, quit);
-        if self.menu_help_shown == Some(shown) {
-            return;
-        }
-        self.menu_help_shown = Some(shown);
+        let (ok, back) = (
+            Self::glyph(&self.content.theme.help.ok),
+            Self::glyph(&self.content.theme.help.back),
+        );
         let texts = &self.content.translator;
-        let prompt = |icon: &str, key: &str| Prompt {
-            icon: icon.to_owned(),
+        let prompt = |glyph, key: &str| HelpPrompt {
+            glyph,
             label: texts.text(key),
         };
-        let back = if panel.page_open() || self.content.power_options == PowerOptions::Popup {
+        let back_key = if panel.page_open() || self.content.power_options == PowerOptions::Popup {
             "help-back"
         } else {
             "help-close"
         };
-        let mut prompts = match focus {
-            Focus::Button | Focus::Quit => vec![prompt("left/right", "help-choose")],
-            Focus::Page(Shows::Text) => vec![prompt("up/down", "help-scroll")],
-            Focus::Item | Focus::Slider | Focus::Volume | Focus::Page(Shows::Rows) => {
-                vec![prompt("up/down", "help-choose")]
-            }
-        };
+        let mut prompts = Vec::new();
         match focus {
-            Focus::Slider => prompts.push(prompt("left/right", "help-adjust")),
+            Focus::Slider => prompts.push(prompt(Glyph::LeftRight, "help-adjust")),
             Focus::Volume => {
-                prompts.push(prompt("left/right", "help-adjust"));
-                prompts.push(prompt(help.ok(), "help-mute"));
                 if audio {
-                    prompts.push(prompt("x", "help-audio"));
+                    prompts.push(prompt(Glyph::North, "help-audio"));
                 }
+                prompts.push(prompt(Glyph::LeftRight, "help-adjust"));
+                prompts.push(prompt(ok, "help-mute"));
             }
-            Focus::Item => prompts.push(prompt(help.ok(), "help-select")),
-            Focus::Button => {
-                prompts.push(prompt(help.ok(), "help-select"));
-                if quit {
-                    prompts.push(prompt("x", "help-quit"));
-                }
-            }
-            Focus::Quit => {
-                prompts.push(prompt(help.ok(), "help-select"));
-                prompts.push(prompt(help.ok(), "help-hold-unsaved"));
-                prompts.push(prompt("x", "help-quit"));
-            }
-            Focus::Page(_) => {}
+            Focus::Item | Focus::Quit => prompts.push(prompt(ok, "help-select")),
         }
-        prompts.push(prompt(help.back(), back));
-        let screen_width = self.dim.size.0 as f32;
-        let free = screen_width - panel.width as f32 - help.left() * 2.0;
-        match help.render(&mut self.content.fonts, &prompts, free, None) {
-            Some(pixmap) => {
-                let (mut x, y) = help.place(pixmap.width());
-                if self.content.config.side == Side::Left {
-                    x += panel.width as i32;
-                }
-                sub.move_to(x, y);
-                sub.show_pixmap(&mut self.display, &pixmap, &self.dim);
-            }
-            None => sub.hide(),
+        prompts.push(prompt(back, back_key));
+        let glyphs = self.content.config.glyphs;
+        if panel.set_help(prompts, glyphs) {
+            self.draw_panel();
         }
-        sub.commit();
-        self.dim.commit();
+    }
+
+    /// The glyph of a button's name in the theme (`a`, `b`...).
+    fn glyph(name: &str) -> Glyph {
+        Glyph::named(name).unwrap_or(Glyph::South)
     }
 
     /// Show the disc in the drive and the tray, and fit the disc entries to
@@ -1597,9 +1465,6 @@ impl State {
     /// power options, their popup at once.
     fn open_power(&mut self) {
         if self.content.power.is_empty() && self.content.performance.is_none() {
-            if self.content.power_options == PowerOptions::Row {
-                self.outcome = Some(Outcome::PowerOptions);
-            }
             return;
         }
         let Some((panel, _)) = self.panel.as_mut() else {
@@ -1610,7 +1475,6 @@ impl State {
         }
         let (page, rows) = power::page(
             &self.content.translator,
-            self.content.power_options == PowerOptions::Row,
             &self.content.power,
             self.content.performance.as_ref(),
         );
@@ -1629,7 +1493,6 @@ impl State {
         }
         let (page, rows) = power::page(
             &self.content.translator,
-            self.content.power_options == PowerOptions::Row,
             &self.content.power,
             self.content.performance.as_ref(),
         );
@@ -1648,7 +1511,6 @@ impl State {
     /// profile is changed to.
     fn choose_power(&mut self, row: usize) {
         match self.power_rows.get(row).copied().flatten() {
-            Some(PowerRow::Options) => self.outcome = Some(Outcome::PowerOptions),
             Some(PowerRow::Action(action)) => self.outcome = Some(Outcome::Power(action)),
             Some(PowerRow::Mode(id)) => {
                 let changed = self
@@ -1661,32 +1523,6 @@ impl State {
                 }
             }
             None => {}
-        }
-    }
-
-    /// Show the game's page.
-    fn open_info(&mut self) {
-        let (Some((panel, _)), Some(sheet)) = (self.panel.as_mut(), self.content.info.as_ref())
-        else {
-            return;
-        };
-        if !panel.page_open() {
-            panel.open_info(&mut self.content.fonts, sheet);
-            self.draw_panel();
-            self.draw_menu_help();
-        }
-    }
-
-    /// Show what the game's pad-to-keyboard profile does.
-    fn open_controls(&mut self) {
-        let Some((panel, _)) = self.panel.as_mut() else {
-            return;
-        };
-        if !panel.page_open() {
-            let title = self.content.translator.text("menu-controls");
-            panel.open_controls(title, self.content.mappings.clone());
-            self.draw_panel();
-            self.draw_menu_help();
         }
     }
 
@@ -1845,23 +1681,6 @@ impl State {
                 return;
             }
             Some(MenuAction::PowerOption(action)) => Some(Outcome::Power(action)),
-            Some(MenuAction::Info) => {
-                self.open_info();
-                return;
-            }
-            Some(MenuAction::Controls) => {
-                self.open_controls();
-                return;
-            }
-            Some(MenuAction::Achievements) => {
-                self.open_achievements();
-                return;
-            }
-            Some(MenuAction::Manual) => {
-                self.open_manual();
-                return;
-            }
-            Some(MenuAction::Continue) => Some(Outcome::Back),
             // tapped, it saves and quits; held down, it quits without saving
             // (see `QUIT_HOLD`); a click is let go here
             Some(MenuAction::Quit { autosave: true }) => {
@@ -2020,8 +1839,7 @@ impl State {
     fn pad_input(&mut self, input: Input) {
         let repeats = matches!(input.nav, Nav::Up | Nav::Down | Nav::Left | Nav::Right)
             || (self.stick_active() && matches!(input.nav, Nav::StickUp | Nav::StickDown))
-            || self.osk_repeats(input.nav)
-            || (self.manual_is_open() && matches!(input.nav, Nav::PrevPage | Nav::NextPage));
+            || self.osk_repeats(input.nav);
         if repeats && (input.pressed || self.repeat.is_some_and(|(nav, _)| nav == input.nav)) {
             if let Some((_, token)) = self.repeat.take() {
                 self.handle.remove(token);
@@ -2046,11 +1864,10 @@ impl State {
 
     /// Whether the right stick does something now: it sizes the on-screen
     /// keyboard, and sets the menu's volume when ES's option for that is on,
-    /// except in the pages (the slots, the audio devices) and the manual.
+    /// except in the pages (the slots, the audio devices).
     fn stick_active(&self) -> bool {
         self.osk.is_some()
-            || (!self.manual_is_open()
-                && self.stick_volume
+            || (self.stick_volume
                 && self
                     .panel
                     .as_ref()
@@ -2083,9 +1900,7 @@ impl State {
             }
             return;
         }
-        if self.manual_is_open() {
-            self.manual_input(input);
-        } else if input.pressed {
+        if input.pressed {
             self.navigate(input.nav);
         }
     }
@@ -2114,14 +1929,8 @@ impl State {
                     return;
                 };
                 let sign = if nav == Nav::Left { -1 } else { 1 };
-                if panel.move_button(sign) {
-                    self.sounds.play(Sound::Scroll);
-                    self.draw_panel();
-                    self.draw_menu_help();
-                } else {
-                    let change = panel.adjust(sign as f32 * STEP);
-                    self.slid(change);
-                }
+                let change = panel.adjust(sign as f32 * STEP);
+                self.slid(change);
             }
             Nav::Confirm => {
                 let action = self
@@ -2135,7 +1944,7 @@ impl State {
             // button: the game closed at once
             Nav::Options => match self.panel.as_ref().map(|(panel, _)| Focus::of(panel)) {
                 Some(Focus::Volume) => self.open_audio(),
-                Some(Focus::Button | Focus::Quit) => self.quit_at_once(),
+                Some(Focus::Quit) => self.quit_at_once(),
                 _ => {}
             },
             Nav::Audio => self.open_audio(),
@@ -2166,7 +1975,7 @@ impl State {
                 self.sounds.play(Sound::Back);
                 self.outcome = Some(Outcome::Back);
             }
-            // R1 (Page Down): to the buttons and sliders and back; L1
+            // R1 (Page Down): to the sliders and back; L1
             // (Page Up): back to the entries
             Nav::ZoomIn | Nav::ZoomOut | Nav::PrevPage | Nav::NextPage => {
                 let moved = self.panel.as_mut().is_some_and(|(panel, _)| match nav {
@@ -2435,8 +2244,6 @@ impl State {
             }
             piece.size = size;
             self.draw_osk();
-        } else {
-            self.manual_configured(surface, size);
         }
     }
 
@@ -2459,18 +2266,10 @@ impl State {
         self.input(Input::press(nav));
     }
 
-    /// Held keys repeat in the menu; the manual follows them being held.
+    /// Held keys repeat in the menu.
     fn key_repeat(&mut self, nav: Nav) {
         match nav {
-            Nav::Up | Nav::Down | Nav::Left | Nav::Right if !self.manual_is_open() => {
-                self.navigate(nav);
-            }
-            // turning pages; a zoomed page follows the key being held instead
-            Nav::Up | Nav::Down | Nav::Left | Nav::Right | Nav::PrevPage | Nav::NextPage
-                if self.manual_is_open() =>
-            {
-                self.input(Input::press(nav));
-            }
+            Nav::Up | Nav::Down | Nav::Left | Nav::Right => self.navigate(nav),
             // a held volume key goes on (the compositor repeats it, X11 sends presses)
             Nav::VolumeUp | Nav::VolumeDown => self.input(Input::press(nav)),
             _ => {}
@@ -2486,10 +2285,6 @@ impl State {
     fn pointer(&mut self, event: &PointerInput) {
         if self.osk.is_some() {
             self.osk_pointer(event);
-            return;
-        }
-        if self.is_manual_surface(&event.surface) {
-            self.manual_pointer(event);
             return;
         }
         let on_panel = self
@@ -2760,21 +2555,10 @@ impl State {
             self.panel.as_ref().map(|(_, piece)| piece),
             self.clock.as_ref().map(|(_, piece)| piece),
         ];
-        if pieces
+        pieces
             .into_iter()
             .flatten()
-            .any(|piece| piece.expose(window))
-        {
-            return;
-        }
-        if self
-            .menu_help
-            .as_ref()
-            .is_some_and(|sub| sub.expose(window))
-        {
-            return;
-        }
-        self.manual_expose(window);
+            .any(|piece| piece.expose(window));
     }
 }
 
@@ -2932,7 +2716,7 @@ impl KeyboardHandler for State {
 }
 
 /// What a key does: the arrows, Enter, Esc and F7 like a controller; Page
-/// Up/Down turn the manual's pages, + and - zoom it.
+/// Up/Down and + and - move between the entries and the sliders.
 fn key_nav(keysym: Keysym) -> Option<Nav> {
     Some(match keysym {
         Keysym::Up | Keysym::KP_Up => Nav::Up,

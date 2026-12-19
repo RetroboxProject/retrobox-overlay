@@ -171,7 +171,6 @@ impl Icon {
     /// The icon of a menu entry (none for the save state slots).
     pub const fn for_action(action: MenuAction) -> Option<Self> {
         Some(match action {
-            MenuAction::Continue => Self::Play,
             MenuAction::States(StateMode::Save) | MenuAction::Emulator(EmuAction::SaveState) => {
                 Self::Save
             }
@@ -182,14 +181,9 @@ impl Icon {
             MenuAction::Emulator(EmuAction::NextDisc) => Self::SkipForward,
             MenuAction::Emulator(EmuAction::PrevDisc) => Self::SkipBack,
             MenuAction::Emulator(EmuAction::Reset) => Self::RotateCcw,
-            MenuAction::Emulator(EmuAction::Menu) => Self::Settings,
+            MenuAction::Emulator(EmuAction::Menu) | MenuAction::Power => Self::Settings,
             MenuAction::Emulator(EmuAction::Screenshot) => Self::Camera,
-            MenuAction::Manual => Self::BookOpen,
-            MenuAction::Info => Self::Info,
-            MenuAction::Controls => Self::Keyboard,
-            MenuAction::Achievements => Self::Trophy,
             MenuAction::Quit { .. } => Self::LogOut,
-            MenuAction::Power => Self::System,
             MenuAction::PowerOption(action) => Self::of_power(action),
             MenuAction::Slider(SliderKind::Brightness) => Self::Sun,
             MenuAction::Slider(SliderKind::Volume) => Self::Volume2,

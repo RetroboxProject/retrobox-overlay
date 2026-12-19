@@ -9,7 +9,7 @@ Hold the controller's **hotkey** (Home/Guide, or Select where there is none) for
 **Ctrl+Shift+O** while
 playing: a side menu slides in over the dimmed game, in Retrobox's own dark look with blue
 accents, with a clock on the other side. From there you load and save states,
-read the game's manual, reset, change the volume or the brightness, or leave the game.
+reset, change the volume or the brightness, or leave the game.
 
 It is a small Rust program (a few MB, about 35 ms from the button to the menu on screen). The
 only thing that stays resident is a daemon that reads the controllers and keyboards; the menu
@@ -24,26 +24,23 @@ runs only while it is shown.
 ### The in-game menu
 
 * **The game at the top:** its name, developer and year (from EmulationStation's scraped
-  information), and a status line with the time played this time (the game's page has it in
-  all), the network, the battery and, if wanted, the time.
-* **The game's page** (*Game info*): its scraped picture, developer, publisher, release date,
-  genre, players, rating, times and time played, and its description.
-* **The controls page** (*Controls*), for a game with a pad-to-keyboard profile: each mapping
-  with its buttons (EmulationStation's help icons) and what it does, its description if it
-  has one; the keys it presses are lit on EmulationStation's keyboard and mouse.
-* **The achievements page** (*Achievements*), when RetroAchievements is on in EmulationStation
-  and it knows the game: every achievement with its badge, title, description and points,
-  earned ones first, and how many are earned. They come from RetroAchievements (through
-  `curl`) the first time the page opens; the badges are cached.
+  information), and a status line with the time played this time, the network, the battery
+  and, if wanted, the time. Its page, manual, controls and achievements are Retrostation's.
+* **Help prompts** at the bottom of the panel, like the Switch's: a button's glyph and what it
+  does (*Select*, *Back*, *Adjust*, *Mute*...). The glyphs are single solid shapes, a disc with
+  the letter or symbol cut out, in Nintendo's (default), Xbox's or PlayStation's style: set
+  `[help] icons` in `overlay.ini`. The south and east buttons follow EmulationStation's
+  *swap buttons* setting.
 * **What the emulator can do,** each with its icon: load and save state, reset, the emulator's
   own menu, the disc tray and next/previous disc. The launcher tells the overlay what the
   running emulator supports; anything it cannot do is not shown.
-* **Round buttons** pinned at the bottom, where the menu opens: *continue*, *quit* (*save and
-  quit* where the game's auto save/load is on: held, its ring fills and, once full, it quits
-  without saving) and *system* (*Power off…*, which opens the power options, and the other
-  system options). A button highlighted for a second explains itself in a small bubble.
-* **Sliders** for the volume and, on a built-in screen, the brightness, as tall as the
-  buttons' row.
+* **Sleep mode,** a row of its own, and, at the end of the list, *quit* (*save and quit* where
+  the game's auto save/load is on: held, the row fills and, once full, it quits without
+  saving). On a Nintendo Switch running switchroot, the *System* row (a gear) opens its
+  performance profiles. Restart and turn off are not in the menu: they are in the power
+  options' popup (see below).
+* **Sliders** for the volume and, on a built-in screen, the brightness, as tall as a row. The
+  selected row has a blue border and a slightly lighter fill, like the Switch's.
 * **Sounds** for moving, choosing and going back, like EmulationStation's, when its
   *Enable navigation sounds* option is on (Retrobox's EmulationStation has it on by default);
   the toasts' sounds follow it too. `[sounds]` in `overlay.ini` sets their volume, or turns
@@ -88,12 +85,6 @@ have the tray entry, which also reaches the console's BIOS menu. A game of sever
 `.m3u` playlist) shows the disc in the drive and offers next/previous disc, which work with the
 tray open, as on Batocera.
 
-### Instruction manuals
-
-When the game has a scraped manual (a PDF), the menu offers *Instruction manual*: a page viewer
-that works like EmulationStation's, with zoom, scrolling and page turning from the controller,
-the keyboard or the mouse.
-
 ### Volume, audio devices and brightness
 
 * **Volume** of the default output (PipeWire or PulseAudio). Confirm on the slider (or a click
@@ -122,19 +113,17 @@ changes the volume as above, without a toast.
 ### Outside games
 
 In EmulationStation, Kodi or anything else that is not a game, the same button opens the
-system's menu, like the Switch's quick settings: a single *System* entry (*Power off…*,
-*update system*), no round buttons, and the volume and brightness sliders. Instead of a title
+system's menu, like the Switch's quick settings: *sleep mode*, the *System* row on a Nintendo
+Switch, and the volume and brightness sliders. Instead of a title
 it shows an emblem in the title's colour: a controller when one is connected (the Switch
 itself on a Nintendo Switch), nothing when none is. In what Kodi starts with `retrobox-launch` (it
 publishes a game session), the menu is a game's, as anywhere else.
 
 ### Power options
 
-*Power off…* closes the menu and opens the power options: *sleep mode*, *restart* and
-*turn off*, in a popup in the middle of the dimmed screen, in the menu's style (the System
-entry opens them at once when the System page would have nothing else). Back (the east
-button, Esc), a click or a tap outside, or the right button close it. They are also there
-on their own, for a power button: `retrobox-overlay --power` asks the input daemon for them
+The power options are *sleep mode*, *restart* and *turn off*, in a popup in the middle of
+the dimmed screen, in the menu's style. Back (the east button, Esc), a click or a tap
+outside, or the right button close it. They are there on their own, for a power button: `retrobox-overlay --power` asks the input daemon for them
 (SIGUSR2), which closes the menu first if it is open, or closes them if they are the ones
 shown; without the daemon, the command shows them itself. Bind it to the power key (labwc's
 `rc.xml`: `<keybind key="XF86PowerOff"><action name="Execute" command="retrobox-overlay
@@ -143,7 +132,7 @@ not turn the machine off first). Toasts give way to them as to the menu, and the
 keep working. They go through systemd (`systemctl`) or, with another init, elogind
 (`loginctl`); with neither, there are no power options.
 
-On a Nintendo Switch running switchroot's Linux, the System page also has the
+On a Nintendo Switch running switchroot's Linux, the System page has the
 performance profiles of its NVIDIA applet (*Console*, *Handheld*, *OC CPU*, *OC GPU*,
 *OC All*, *Perf All*, *Perf OC All*, as `nvpmodel`'s configuration names them), in games too,
 the one in use ticked. The Switch is told by its device tree (a `nintendo,…` compatible board;
@@ -193,11 +182,6 @@ shows while the overlay is open: opening it takes the one on screen away first (
 too), so the menu comes up alone, and the ones asked for meanwhile are dropped, not kept for
 later.
 
-Achievements are not toasts: RetroArch, PCSX2, Dolphin and Flycast announce unlocks themselves,
-as soon as they happen, with the badge. Showing them
-here would mean polling RetroAchievements (late, and rate-limited) or reading each emulator's
-log, and two notices for every unlock.
-
 ### Pad-to-keyboard mappings
 
 While a game runs, the daemon maps each player's controller to keys, mouse and commands with
@@ -233,9 +217,9 @@ with gamepadly's additions, read exactly as gamepadly read them: this replaces g
 | Move | D-pad, left stick | Arrows | Hover, wheel, drag |
 | Choose | South button | Enter | Click, tap |
 | Quit without saving (auto save/load on) | South button held on *save and quit* | Enter held | Held click |
-| Quit at once (as a tap on quit) | X on any round button (Home then X) | | |
+| Quit at once (as a tap on quit) | X on the quit row (Home then X) | | |
 | Back, close | East button, Home | Esc | Right click, click outside |
-| Entries ↔ buttons | R1 / L1 | Page Down / Page Up | |
+| Entries ↔ sliders | R1 / L1 | Page Down / Page Up | |
 | Sliders | Left / Right (held repeats) | Left / Right | Tap or drag the track |
 | Volume anywhere | Right stick | | |
 | Audio page | X on the volume slider | F2 | |
@@ -285,7 +269,7 @@ retrobox-core (`bin/retrobox --install-component retrobox-overlay-<version>-<arc
 They also add the repository to `retrobox-update`'s release lists
 (`/usr/share/retrobox/releases.d/50-retrobox-overlay.list`).
 
-EmulationStation's resources (the help icons, its font, the keyboard picture) are found in
+EmulationStation's resources (the on-screen keyboard's button icons) are found in
 `$RETROBOX_FRONTEND_DIR`, else the `emulationstation` component's folder, else the
 install's `frontend/`; Retrobox's own commands (`retrobox-emukill`) in its `bin/`, else in the
 components installed from their tarball, else in the `PATH`.
@@ -301,10 +285,6 @@ What they read:
   from it; the look is its own.
 * **`/tmp/game.xml`**: the game's scraped information, exported by EmulationStation at launch,
   with the time played before (`gametime`); `session.json`'s `start_time` gives this time's.
-* **`kblayout.svg`**, among EmulationStation's resources: the keyboard of the controls page.
-* **RetroAchievements**: the account comes in `session.json` (`achievements`), the game's id
-  in `game.xml` (`cheevosId`, else `cheevosHash`, which EmulationStation finds when
-  achievements are on); the badges are kept in `~/.cache/retrobox/achievements`.
 * **`launch.json`** (runtime directory): whether a game is starting, running or ending,
   written by the launcher for as long as it runs. The menu does not open, and closes, while a
   game starts or ends.
@@ -347,8 +327,7 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
   that changed are sent to the server. Sliding in draws nothing again (the compositor configures
   the surfaces at every step, with the same size), and the text's shaping and the icons'
   rendering are kept from one frame to the next.
-* **Cheap frames.** Images drawn at their size (icons, badges, the controls' keyboard, the
-  game's page, which scrolls as one picture) are copied in a plain loop rather than through
+* **Cheap frames.** Images drawn at their size (icons) are copied in a plain loop rather than through
   tiny-skia's general pipeline, several times slower; save state previews are scaled once, when
   the page opens; the menu draws over its last frame instead of a new one; and the frame goes
   to the compositor as it is drawn (`ABGR8888`) when it reads that format, with no per-pixel
@@ -368,10 +347,6 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
   overlay grabs the keyboard and raises itself when another window is restacked above it, and
   gives the focus back to the game on closing. Without a compositing manager the dim is a
   darkened copy of the screen.
-* **Manuals** are rendered by poppler's `pdftoppm` in a thread, ahead of the page on screen,
-  and kept in memory (up to 128 MB). The compositor crops and scales the page
-  (`wp_viewporter`), so zooming draws nothing; `scaling = overlay` in `[manual]` does it in the
-  overlay instead, for compositors that show scaled buffers wrong.
 * **Brightness:** the kernel's backlight in sysfs (retrobox-core's udev rule lets the `video`
   group write it), else logind (`busctl`), else `brightnessctl`. The main screen is the only one
   on, else X11's primary output, KDE's (`kscreen-doctor`) or the one the overlay shows on.
@@ -393,7 +368,7 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
   XWayland. `wp_alpha_modifier` (KWin 6.1+, labwc 0.9+) adds the fade-in.
 * retrobox-core 0.8 or later and retrobox-emulationstation (the packages depend on both).
 * Read access to `/dev/input/event*` and `/dev/uinput` (the `input` group).
-* Optional: `poppler-utils` for the manuals; `wpctl`/`pw-dump` (PipeWire) or `pactl`
+* Optional: `wpctl`/`pw-dump` (PipeWire) or `pactl`
   (PulseAudio) for the volume and the audio page, `pw-cat` or `pacat` for the sounds; `busctl` or `brightnessctl` for the
   brightness when sysfs is not writable; `kscreen-doctor` on KDE Wayland with several screens.
 
@@ -411,8 +386,8 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
 | `[sounds]` | the volume of the menu's sounds (0: none) |
 | `[volume]` | `toast`: show the volume when the volume keys change it (off) |
 | `[break]` | when a break is suggested: `after_min` of play (120; 0: never), then `every_min` (30; 0: once) |
+| `[help]` | `icons`: whose buttons the help shows (`nintendo`, `xbox` or `playstation`) |
 | `[touch]` | `row_scale`: taller rows for touch screens |
-| `[manual]` | who scales the manual's pages |
 | `[osk]` | keyboard layout, and the on-screen keyboard's size and edge (saved for you) |
 
 Day and month names follow the language: EmulationStation's when one is chosen there, else the

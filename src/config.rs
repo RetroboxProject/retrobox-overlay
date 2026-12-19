@@ -20,6 +20,10 @@
 //! [status]
 //! battery_percent = true  ; the battery's percentage next to its icon
 //!
+//! [help]
+//! icons = nintendo       ; whose buttons the help shows: nintendo (or snes) | xbox |
+//!                         ; playstation
+//!
 //! [touch]
 //! row_scale = 1.0         ; taller rows for fingers: 1.5 to 1.66 on small
 //!                         ; touch screens (1 to 2)
@@ -44,9 +48,6 @@
 //!                         ; (0: never)
 //! every_min = 30          ; then again every so many minutes (0: once)
 //!
-//! [manual]
-//! scaling = compositor    ; compositor | overlay
-//!
 //! [osk]                   ; the on-screen keyboard
 //! width = 0.75            ; its width, 0.1 to 0.75 of the screen's (the right stick
 //!                         ; changes it; saved here when the keyboard closes)
@@ -60,6 +61,7 @@ use anyhow::{Context as _, Result};
 use ini::Ini;
 
 use crate::theme::Rgba;
+use crate::ui::glyphs::GlyphSet;
 
 pub const FILE_NAME: &str = "overlay.ini";
 
@@ -109,14 +111,12 @@ pub struct Config {
     pub icons: bool,
     pub animation_ms: u64,
     pub clock: ClockConfig,
-    /// Whether the compositor scales and crops the manual's page
-    /// (`wp_viewporter`); off, the overlay does, for compositors that show
-    /// scaled buffers wrong.
-    pub compositor_scaling: bool,
     pub system: SystemConfig,
     pub osk: OskConfig,
     /// How much taller than a line of text the menu's rows are (fingers).
     pub row_scale: f32,
+    /// Whose buttons the help prompts show.
+    pub glyphs: GlyphSet,
     /// The volume of the menu's sounds, in percent (0: none).
     pub sound_volume: u8,
     /// Whether the volume keys show a toast of the volume.
@@ -248,7 +248,6 @@ impl Default for Config {
                 position: VerticalPosition::Top,
                 color: Rgba(0xFFFF_FFFF),
             },
-            compositor_scaling: true,
             osk: OskConfig::default(),
             system: SystemConfig {
                 battery_percent: true,
@@ -256,6 +255,7 @@ impl Default for Config {
                 performance: true,
             },
             row_scale: 1.0,
+            glyphs: GlyphSet::default(),
             sound_volume: SOUND_VOLUME,
             volume_toast: false,
         }
@@ -363,6 +363,15 @@ impl Config {
         {
             self.row_scale = scale.clamp(MIN_ROW_SCALE, MAX_ROW_SCALE);
         }
+        if let Some(icons) = ini
+            .section(Some("help"))
+            .and_then(|section| section.get("icons"))
+        {
+            match GlyphSet::named(icons) {
+                Some(glyphs) => self.glyphs = glyphs,
+                None => log::warn!("overlay.ini: unknown help icons {icons:?}"),
+            }
+        }
         if let Some(standby) = ini
             .section(Some("system"))
             .and_then(|section| section.get("standby"))
@@ -374,16 +383,6 @@ impl Config {
             .and_then(|section| section.get("performance"))
         {
             self.system.performance = !is_off(performance);
-        }
-        if let Some(scaling) = ini
-            .section(Some("manual"))
-            .and_then(|section| section.get("scaling"))
-        {
-            match scaling.trim().to_ascii_lowercase().as_str() {
-                "compositor" => self.compositor_scaling = true,
-                "overlay" => self.compositor_scaling = false,
-                other => log::warn!("overlay.ini: unknown manual scaling {other:?}"),
-            }
         }
         self.apply_sounds(ini);
         self.apply_osk(ini);

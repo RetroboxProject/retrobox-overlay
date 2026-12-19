@@ -74,7 +74,6 @@ wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 x11rb = { version = "0.14", default-features = false, features = ["randr"] }
 xkbcommon = "0.8"
-zune-jpeg = "0.5"
 
 [lints]
 workspace = true
@@ -95,8 +94,6 @@ priority = "optional"
 # retrobox-emulationstation: its theme export and its help icons, read at
 # run time; retrobox-core: the launcher's control channel, retrobox-emukill
 depends = "$auto, retrobox-core, retrobox-emulationstation"
-# pdftoppm and pdfinfo, for the games' manuals; curl, for the achievements
-recommends = "poppler-utils, curl"
 # the volume and the audio page (wpctl and pw-dump / pactl), the menu's sounds
 # (pw-cat / pacat), a backlight without logind (brightnessctl)
 suggests = "wireplumber, pipewire-bin | pulseaudio-utils, brightnessctl"
@@ -155,7 +152,3 @@ retrobox-core = "*"
 retrobox-emulationstation = "*"
 libxkbcommon = "*"
 
-[package.metadata.generate-rpm.recommends]
-# pdftoppm and pdfinfo, for the games' manuals; curl, for the achievements
-poppler-utils = "*"
-curl = "*"

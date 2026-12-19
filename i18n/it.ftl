@@ -1,11 +1,6 @@
 # retrobox-overlay: it
-menu-continue = Continua
 menu-save-state = Salva stato
 menu-load-state = Carica stato
-menu-manual = Manuale di istruzioni
-menu-info = Scheda del gioco
-menu-controls = Controlli
-menu-achievements = Obiettivi
 menu-disc-tray = Apri/chiudi vassoio
 menu-open-tray = Apri vassoio
 menu-close-tray = Chiudi vassoio
@@ -22,7 +17,6 @@ menu-system = Sistema
 menu-standby = Modalità riposo
 menu-reboot = Riavvia
 menu-poweroff = Spegni
-menu-power-options = Spegni…
 power-title = Opzioni di alimentazione
 menu-performance = Profilo prestazioni
 menu-brightness = Luminosità
@@ -50,11 +44,7 @@ help-back = INDIETRO
 help-close = CHIUDI
 help-adjust = REGOLA
 help-mute = MUTO
-help-zoom = ZOOM
-help-zoom-in = INGRANDISCI
-help-zoom-out = RIDUCI
 help-move = SPOSTA
-help-page = PAGINA
 
 menu-audio = Audio
 audio-output = Dispositivo di uscita
@@ -68,33 +58,12 @@ osk-accents = Accenti
 
 # the task screen: installing and downloading what Retrobox needs ({ $label } is
 # the emulator or content's name)
-help-scroll = SCORRI
 help-cancel = ANNULLA
 
-# the game's page, the time played (the menu's status line), the controls page
-info-developer = Sviluppatore
-info-publisher = Editore
-info-released = Uscita
-info-genre = Genere
-info-players = Giocatori
-info-rating = Valutazione
-info-play-count = Volte giocato
-info-play-time = Tempo di gioco
+# the time played (the menu's status line)
 break-title = Una pausa?
 break-text = Stai giocando da { $time }. Riposa gli occhi e sgranchisciti un po'.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
-controls-pointer = Puntatore del mouse
-controls-wheel = Rotellina del mouse
-controls-click-left = Clic sinistro
-controls-click-right = Clic destro
-controls-click-middle = Clic centrale
-controls-command = Comando
-controls-hold = tieni premuto
 
-# the achievements page (RetroAchievements)
-achievements-loading = Caricamento degli obiettivi…
-achievements-failed = Impossibile raggiungere RetroAchievements
-achievements-none = Questo gioco non ha obiettivi
-achievements-summary = { $earned } su { $total } · { $points } su { $max } punti

@@ -1,11 +1,6 @@
 # retrobox-overlay: pt
-menu-continue = Continuar
 menu-save-state = Guardar estado
 menu-load-state = Carregar estado
-menu-manual = Manual de instruções
-menu-info = Ficha do jogo
-menu-controls = Controlos
-menu-achievements = Conquistas
 menu-disc-tray = Abrir/fechar tabuleiro
 menu-open-tray = Abrir tabuleiro
 menu-close-tray = Fechar tabuleiro
@@ -22,7 +17,6 @@ menu-system = Sistema
 menu-standby = Modo de suspensão
 menu-reboot = Reiniciar
 menu-poweroff = Desligar
-menu-power-options = Desligar…
 power-title = Opções de energia
 menu-performance = Perfil de desempenho
 menu-brightness = Brilho
@@ -50,11 +44,7 @@ help-back = VOLTAR
 help-close = FECHAR
 help-adjust = AJUSTAR
 help-mute = SILENCIAR
-help-zoom = AMPLIAR
-help-zoom-in = AMPLIAR ZOOM
-help-zoom-out = REDUZIR ZOOM
 help-move = MOVER
-help-page = PÁGINA
 
 menu-audio = Áudio
 audio-output = Dispositivo de saída
@@ -68,33 +58,12 @@ osk-accents = Acentos
 
 # the task screen: installing and downloading what Retrobox needs ({ $label } is
 # the emulator or content's name)
-help-scroll = DESLOCAR
 help-cancel = CANCELAR
 
-# the game's page, the time played (the menu's status line), the controls page
-info-developer = Programador
-info-publisher = Editora
-info-released = Lançamento
-info-genre = Género
-info-players = Jogadores
-info-rating = Classificação
-info-play-count = Vezes jogado
-info-play-time = Tempo de jogo
+# the time played (the menu's status line)
 break-title = Uma pausa?
 break-text = Estás a jogar há { $time }. Descansa a vista e alonga um pouco.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
-controls-pointer = Ponteiro do rato
-controls-wheel = Roda do rato
-controls-click-left = Clique esquerdo
-controls-click-right = Clique direito
-controls-click-middle = Clique do meio
-controls-command = Comando
-controls-hold = manter
 
-# the achievements page (RetroAchievements)
-achievements-loading = A carregar as conquistas…
-achievements-failed = Não é possível ligar ao RetroAchievements
-achievements-none = Este jogo não tem conquistas
-achievements-summary = { $earned } de { $total } · { $points } de { $max } pontos

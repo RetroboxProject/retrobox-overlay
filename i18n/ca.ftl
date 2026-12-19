@@ -1,11 +1,6 @@
 # retrobox-overlay: ca
-menu-continue = Continua
 menu-save-state = Desa l'estat
 menu-load-state = Carrega l'estat
-menu-manual = Manual d'instruccions
-menu-info = Fitxa del joc
-menu-controls = Controls
-menu-achievements = Assoliments
 menu-disc-tray = Obre/tanca la safata
 menu-open-tray = Obre la safata
 menu-close-tray = Tanca la safata
@@ -22,7 +17,6 @@ menu-system = Sistema
 menu-standby = Mode de repòs
 menu-reboot = Reinicia
 menu-poweroff = Apaga
-menu-power-options = Apaga…
 power-title = Opcions d'energia
 menu-performance = Perfil de rendiment
 menu-brightness = Brillantor
@@ -50,11 +44,7 @@ help-back = ENRERE
 help-close = TANCAR
 help-adjust = AJUSTAR
 help-mute = SILENCIAR
-help-zoom = ZOOM
-help-zoom-in = APROPAR
-help-zoom-out = ALLUNYAR
 help-move = MOURE
-help-page = PÀGINA
 
 menu-audio = Àudio
 audio-output = Dispositiu de sortida
@@ -68,33 +58,12 @@ osk-accents = Accents
 
 # the task screen: installing and downloading what Retrobox needs ({ $label } is
 # the emulator or content's name)
-help-scroll = DESPLAÇA
 help-cancel = CANCEL·LA
 
-# the game's page, the time played (the menu's status line), the controls page
-info-developer = Desenvolupador
-info-publisher = Editor
-info-released = Llançament
-info-genre = Gènere
-info-players = Jugadors
-info-rating = Valoració
-info-play-count = Vegades jugat
-info-play-time = Temps jugat
+# the time played (the menu's status line)
 break-title = Un descans?
 break-text = Portes { $time } jugant. Descansa la vista i estira't una mica.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
-controls-pointer = Punter del ratolí
-controls-wheel = Roda del ratolí
-controls-click-left = Clic esquerre
-controls-click-right = Clic dret
-controls-click-middle = Clic central
-controls-command = Ordre
-controls-hold = mantenir
 
-# the achievements page (RetroAchievements)
-achievements-loading = Carregant els assoliments…
-achievements-failed = No es pot connectar amb RetroAchievements
-achievements-none = Aquest joc no té assoliments
-achievements-summary = { $earned } de { $total } · { $points } de { $max } punts

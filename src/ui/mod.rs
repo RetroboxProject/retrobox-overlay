@@ -1,20 +1,17 @@
-//! Drawing: the side menu, the clock, the manual, the on-screen keyboard and their text.
+//! Drawing: the side menu, the clock, the on-screen keyboard and their text.
 
 pub mod audio;
 pub mod battery;
 pub mod clock;
-pub mod help;
+pub mod glyphs;
 pub mod icons;
-pub mod keyboard;
 pub mod layout;
 pub mod osk;
 pub mod panel;
-pub mod picture;
 pub mod power;
 pub mod states;
 pub mod text;
 pub mod toast;
-pub mod viewer;
 
 /// Copy a tiny-skia pixmap (premultiplied RGBA) into a `wl_shm` ARGB8888 buffer
 /// (premultiplied, little-endian: B, G, R, A in memory).

@@ -1,7 +1,5 @@
-//! How long the game has been played: this time (since its emulator
-//! started), in the menu's status line, and in all (EmulationStation's
-//! `gametime`, which counts the times before, plus this one), on the game's
-//! page.
+//! How long the game has been played this time (since its emulator started), in
+//! the menu's status line.
 
 use std::time::{Duration, Instant};
 
@@ -12,26 +10,20 @@ use crate::session::Session;
 pub struct PlayClock {
     /// When the game started.
     started: Instant,
-    /// The time played before.
-    before: Duration,
 }
 
 impl PlayClock {
-    /// The running game's clock, `before` played before it started.
-    pub fn new(session: &Session, before: Duration) -> Option<Self> {
+    /// The running game's clock.
+    pub fn new(session: &Session) -> Option<Self> {
         let started = Instant::now().checked_sub(session.running_for()?)?;
-        Some(Self { started, before })
+        Some(Self { started })
     }
 
     pub fn session(&self) -> Duration {
         self.started.elapsed()
     }
 
-    pub fn total(&self) -> Duration {
-        self.before + self.session()
-    }
-
-    /// "25 min": this time (the total is the game page's).
+    /// "25 min".
     pub fn text(&self, translator: &Translator) -> String {
         duration_text(self.session(), translator)
     }
@@ -66,13 +58,11 @@ mod tests {
     }
 
     #[test]
-    fn this_time_and_in_all() {
+    fn this_time() {
         let translator = Translator::new("en_US");
         let clock = PlayClock {
             started: Instant::now().checked_sub(Duration::from_mins(25)).unwrap(),
-            before: Duration::from_mins(165),
         };
         assert_eq!(clock.text(&translator), "25 min");
-        assert_eq!(duration_text(clock.total(), &translator), "3 h 10 min");
     }
 }

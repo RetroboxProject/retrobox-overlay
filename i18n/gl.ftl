@@ -1,11 +1,6 @@
 # retrobox-overlay: gl
-menu-continue = Continuar
 menu-save-state = Gardar estado
 menu-load-state = Cargar estado
-menu-manual = Manual de instrucións
-menu-info = Ficha do xogo
-menu-controls = Controis
-menu-achievements = Logros
 menu-disc-tray = Abrir/pechar a bandexa
 menu-open-tray = Abrir a bandexa
 menu-close-tray = Pechar a bandexa
@@ -22,7 +17,6 @@ menu-system = Sistema
 menu-standby = Modo de repouso
 menu-reboot = Reiniciar
 menu-poweroff = Apagar
-menu-power-options = Apagar…
 power-title = Opcións de enerxía
 menu-performance = Perfil de rendemento
 menu-brightness = Brillo
@@ -50,11 +44,7 @@ help-back = VOLVER
 help-close = PECHAR
 help-adjust = AXUSTAR
 help-mute = SILENCIAR
-help-zoom = AUMENTAR
-help-zoom-in = ACHEGAR
-help-zoom-out = ALONXAR
 help-move = MOVER
-help-page = PÁXINA
 
 menu-audio = Audio
 audio-output = Dispositivo de saída
@@ -68,33 +58,12 @@ osk-accents = Acentos
 
 # the task screen: installing and downloading what Retrobox needs ({ $label } is
 # the emulator or content's name)
-help-scroll = DESPRAZAR
 help-cancel = CANCELAR
 
-# the game's page, the time played (the menu's status line), the controls page
-info-developer = Desenvolvedor
-info-publisher = Editor
-info-released = Lanzamento
-info-genre = Xénero
-info-players = Xogadores
-info-rating = Valoración
-info-play-count = Veces xogado
-info-play-time = Tempo xogado
+# the time played (the menu's status line)
 break-title = Un descanso?
 break-text = Levas { $time } xogando. Descansa a vista e estírate un pouco.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
-controls-pointer = Punteiro do rato
-controls-wheel = Roda do rato
-controls-click-left = Clic esquerdo
-controls-click-right = Clic dereito
-controls-click-middle = Clic central
-controls-command = Comando
-controls-hold = manter
 
-# the achievements page (RetroAchievements)
-achievements-loading = Cargando os logros…
-achievements-failed = Non se pode conectar con RetroAchievements
-achievements-none = Este xogo non ten logros
-achievements-summary = { $earned } de { $total } · { $points } de { $max } puntos

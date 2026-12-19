@@ -1,5 +1,4 @@
-//! The System page: the power options (a row that opens their popup, see
-//! `--power`), updating the system (outside games), then, on a Nintendo
+//! The System page: updating the system (outside games), then, on a Nintendo
 //! Switch, its performance profiles, the one in use ticked. A page of
 //! choices of the side menu.
 
@@ -12,35 +11,20 @@ use crate::system::power::PowerAction;
 /// What a row of the page does when chosen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PowerRow {
-    /// The power options' popup, once the overlay is gone.
-    Options,
     /// Done once the overlay is gone.
     Action(PowerAction),
     /// Change to this performance profile; the page stays.
     Mode(u32),
 }
 
-/// The page, and what each row does (nothing, for a header); `options`:
-/// whether there are power options.
+/// The page, and what each row does (nothing, for a header).
 pub fn page(
     translator: &Translator,
-    options: bool,
     actions: &[PowerAction],
     performance: Option<&Performance>,
 ) -> (ListPage, Vec<Option<PowerRow>>) {
     let mut rows = Vec::new();
     let mut does = Vec::new();
-    if options {
-        rows.push(ListRow {
-            label: translator.text("menu-power-options"),
-            kind: RowKind::Choice {
-                checked: false,
-                enabled: true,
-            },
-            icon: Some(Icon::of_power(PowerAction::PowerOff)),
-        });
-        does.push(Some(PowerRow::Options));
-    }
     for &action in actions {
         rows.push(ListRow {
             label: translator.text(action.label_key()),
@@ -84,18 +68,11 @@ mod tests {
     use crate::system::performance::Mode;
 
     #[test]
-    fn the_options_then_the_actions_without_a_switch() {
+    fn the_actions_come_first() {
         let translator = Translator::new("en");
-        let (page, does) = page(&translator, true, &[PowerAction::Standby], None);
-        assert_eq!(page.rows.len(), 2);
-        assert_eq!(page.rows[0].label, "Power off…");
-        assert_eq!(
-            does,
-            [
-                Some(PowerRow::Options),
-                Some(PowerRow::Action(PowerAction::Standby))
-            ]
-        );
+        let (page, does) = page(&translator, &[PowerAction::Standby], None);
+        assert_eq!(page.rows.len(), 1);
+        assert_eq!(does, [Some(PowerRow::Action(PowerAction::Standby))]);
     }
 
     #[test]
@@ -106,18 +83,15 @@ mod tests {
             name: name.into(),
         };
         let performance = Performance::of(vec![mode(0, "Console"), mode(2, "OC CPU")], Some(2));
-        let (page, does) = page(&translator, true, &[], Some(&performance));
+        let (page, does) = page(&translator, &[], Some(&performance));
         let kinds: Vec<RowKind> = page.rows.iter().map(|row| row.kind).collect();
         let choice = |checked| RowKind::Choice {
             checked,
             enabled: true,
         };
-        assert_eq!(
-            kinds,
-            [choice(false), RowKind::Header, choice(false), choice(true)]
-        );
-        assert_eq!(page.rows[3].label, "OC CPU");
-        assert_eq!(does[1], None);
-        assert_eq!(does[3], Some(PowerRow::Mode(2)));
+        assert_eq!(kinds, [RowKind::Header, choice(false), choice(true)]);
+        assert_eq!(page.rows[2].label, "OC CPU");
+        assert_eq!(does[0], None);
+        assert_eq!(does[2], Some(PowerRow::Mode(2)));
     }
 }

@@ -235,20 +235,15 @@ impl Osk {
         osk
     }
 
-    /// The theme's icons for the controller buttons the keys name, drawn in
+    /// EmulationStation's icons for the controller buttons the keys name, drawn in
     /// the text colour and in the selected one.
     fn badge_icons(theme: &MenuTheme, keys: &[Key], height: u32) -> HashMap<String, BadgeIcon> {
         let fallback = crate::theme::es_help_icons();
         keys.iter()
             .filter_map(|key| key.badge.as_ref())
             .filter_map(|name| {
-                let path = theme
-                    .help
-                    .icons
-                    .get(name)
-                    .cloned()
-                    .unwrap_or_else(|| fallback.join(format!("button_{name}.svg")));
-                let draw = |tint| super::help::draw_svg(&path, height, tint);
+                let path = fallback.join(format!("button_{name}.svg"));
+                let draw = |tint| super::glyphs::draw_svg(&path, height, tint);
                 let normal = draw(theme.text.color.with_alpha(0xB0))?;
                 let selected = draw(theme.text.selected_color.with_alpha(0xB0))?;
                 Some((name.clone(), (normal, selected)))

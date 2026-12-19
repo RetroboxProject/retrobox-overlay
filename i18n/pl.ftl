@@ -1,11 +1,6 @@
 # retrobox-overlay: pl
-menu-continue = Kontynuuj
 menu-save-state = Zapisz stan
 menu-load-state = Wczytaj stan
-menu-manual = Instrukcja obsługi
-menu-info = Karta gry
-menu-controls = Sterowanie
-menu-achievements = Osiągnięcia
 menu-disc-tray = Otwórz/zamknij tackę
 menu-open-tray = Otwórz tackę
 menu-close-tray = Zamknij tackę
@@ -22,7 +17,6 @@ menu-system = System
 menu-standby = Tryb uśpienia
 menu-reboot = Uruchom ponownie
 menu-poweroff = Wyłącz
-menu-power-options = Wyłącz…
 power-title = Opcje zasilania
 menu-performance = Profil wydajności
 menu-brightness = Jasność
@@ -50,11 +44,7 @@ help-back = WSTECZ
 help-close = ZAMKNIJ
 help-adjust = DOSTOSUJ
 help-mute = WYCISZ
-help-zoom = ZOOM
-help-zoom-in = POWIĘKSZENIE
-help-zoom-out = POMNIEJSZENIE
 help-move = PRZESUŃ
-help-page = STRONA
 
 menu-audio = Dźwięk
 audio-output = Urządzenie wyjściowe
@@ -68,33 +58,12 @@ osk-accents = Akcenty
 
 # the task screen: installing and downloading what Retrobox needs ({ $label } is
 # the emulator or content's name)
-help-scroll = PRZEWIŃ
 help-cancel = ANULUJ
 
-# the game's page, the time played (the menu's status line), the controls page
-info-developer = Producent
-info-publisher = Wydawca
-info-released = Premiera
-info-genre = Gatunek
-info-players = Gracze
-info-rating = Ocena
-info-play-count = Liczba uruchomień
-info-play-time = Czas gry
+# the time played (the menu's status line)
 break-title = Czas na przerwę?
 break-text = Grasz już { $time }. Daj odpocząć oczom i trochę się rozciągnij.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } godz.
 duration-hours-minutes = { $hours } godz. { $minutes } min
-controls-pointer = Kursor myszy
-controls-wheel = Kółko myszy
-controls-click-left = Lewy przycisk
-controls-click-right = Prawy przycisk
-controls-click-middle = Środkowy przycisk
-controls-command = Polecenie
-controls-hold = przytrzymaj
 
-# the achievements page (RetroAchievements)
-achievements-loading = Wczytywanie osiągnięć…
-achievements-failed = Brak połączenia z RetroAchievements
-achievements-none = Ta gra nie ma osiągnięć
-achievements-summary = { $earned } z { $total } · { $points } z { $max } pkt

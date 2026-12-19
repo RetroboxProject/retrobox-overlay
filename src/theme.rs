@@ -2,7 +2,6 @@
 //! Sans), the same whatever theme EmulationStation uses. From EmulationStation it takes only
 //! its settings (`es_settings.cfg`): the language, the 12-hour clock and the buttons' layout.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use retrobox_input::es_settings;
@@ -42,11 +41,6 @@ impl Rgba {
         ]))
     }
 
-    /// `#rrggbb`, for an SVG (the opacity left out).
-    pub fn hex(self) -> String {
-        format!("#{:06x}", self.0 >> 8)
-    }
-
     /// The cosmic-text colour.
     pub fn to_text_color(self) -> cosmic_text::Color {
         let [r, g, b, a] = self.0.to_be_bytes();
@@ -81,8 +75,6 @@ pub struct TextStyle {
     pub color: Rgba,
     pub selected_color: Rgba,
     pub selector_color: Rgba,
-    pub selector_color_end: Rgba,
-    pub selector_gradient_type: String,
     pub separator_color: Rgba,
 }
 
@@ -98,8 +90,6 @@ impl TextStyle {
             color: Rgba(color),
             selected_color: Rgba(selected),
             selector_color: Rgba(selector),
-            selector_color_end: Rgba(selector),
-            selector_gradient_type: String::new(),
             separator_color: Rgba(separator),
         }
     }
@@ -112,58 +102,23 @@ impl Default for TextStyle {
     }
 }
 
-/// Where the help prompts' icons are when the theme names none: the
-/// resources of Retrobox's EmulationStation.
+/// Where EmulationStation's help icons are: the on-screen keyboard's keys use some of them.
 pub fn es_help_icons() -> PathBuf {
     retrobox_input::paths::frontend_resource("help")
 }
 
-/// The help prompts at the bottom of the screen (`helpsystem` of the theme's
-/// system view, ES's `HelpStyle`), in pixels on ES's screen.
+/// Which buttons confirm and go back, by their names in EmulationStation's help (`b` is the
+/// south face button, `a` the east one).
 #[derive(Debug, Clone)]
 pub struct HelpTheme {
-    /// ES's "Show help prompts".
-    pub visible: bool,
-    /// None: ES's default, near the bottom left corner.
-    pub position: Option<(f32, f32)>,
-    pub origin: (f32, f32),
-    pub icon_color: Rgba,
-    pub text_color: Rgba,
-    pub font: FontSpec,
-    /// The icon of each prompt (`up/down`, `a`, `l`...).
-    pub icons: HashMap<String, PathBuf>,
-    /// The icon names of confirm and back.
     pub ok: String,
     pub back: String,
 }
 
 impl Default for HelpTheme {
     fn default() -> Self {
-        let icons = es_help_icons();
-        let icon = |name: &str, file: &str| (name.to_owned(), icons.join(file));
+        // what ES does with its default button settings
         Self {
-            visible: true,
-            position: None,
-            origin: (0.0, 0.0),
-            icon_color: Rgba(0x7777_77FF),
-            text_color: Rgba(0x7777_77FF),
-            font: FontSpec::default(),
-            icons: [
-                icon("up/down", "dpad_updown.svg"),
-                icon("left/right", "dpad_leftright.svg"),
-                icon("up/down/left/right", "dpad_all.svg"),
-                icon("a", "button_a.svg"),
-                icon("b", "button_b.svg"),
-                icon("x", "button_x.svg"),
-                icon("l", "button_l.svg"),
-                icon("r", "button_r.svg"),
-                icon("lr", "button_lr.svg"),
-                icon("y", "button_y.svg"),
-                icon("start", "button_start.svg"),
-            ]
-            .into_iter()
-            .collect(),
-            // what ES shows with its default button settings
             ok: "b".into(),
             back: "a".into(),
         }
@@ -180,10 +135,10 @@ mod look {
     pub const TEXT: Rgba = Rgba(0xF4F4_F6FF);
     /// Secondary text: the subtitle, the help prompts.
     pub const TEXT_DIM: Rgba = Rgba(0xC9C9_D1FF);
-    /// The blue of the selection.
+    /// The blue of the selection's border.
     pub const ACCENT: Rgba = Rgba(0x1AD0_F0FF);
-    /// The text over the accent.
-    pub const ON_ACCENT: Rgba = BACKGROUND;
+    /// The same blue, lighter, for what is drawn on the dark background: the sliders' fill.
+    pub const ACCENT_LIGHT: Rgba = Rgba(0x3FD7_F5FF);
     pub const SEPARATOR: Rgba = Rgba(0x2E2E_3AFF);
 }
 
@@ -211,16 +166,12 @@ pub fn retrobox_font() -> PathBuf {
 /// The screen the sizes of a theme are given for: they are scaled to the real one.
 #[derive(Debug, Clone, Copy)]
 pub struct Screen {
-    pub width: u32,
     pub height: u32,
 }
 
 impl Default for Screen {
     fn default() -> Self {
-        Self {
-            width: 1920,
-            height: 1080,
-        }
+        Self { height: 1080 }
     }
 }
 
@@ -232,6 +183,8 @@ pub struct MenuTheme {
     pub invert_buttons: bool,
     pub clock12h: bool,
     pub background: Rgba,
+    /// What the sliders are filled with.
+    pub accent: Rgba,
     pub title: TextStyle,
     pub text: TextStyle,
     pub text_small: TextStyle,
@@ -247,6 +200,7 @@ impl Default for MenuTheme {
             invert_buttons: false,
             clock12h: false,
             background: look::BACKGROUND,
+            accent: look::ACCENT_LIGHT,
             title: TextStyle::with_colors(0x5555_55FF, 0x5555_55FF, 0x5555_55FF, 0xFFFF_FFFF),
             text: TextStyle::default(),
             text_small: TextStyle::default(),
@@ -295,10 +249,8 @@ impl MenuTheme {
         let style = |color: Rgba| TextStyle {
             font: font.clone(),
             color,
-            selected_color: look::ON_ACCENT,
+            selected_color: look::TEXT,
             selector_color: look::ACCENT,
-            selector_color_end: look::ACCENT,
-            selector_gradient_type: String::new(),
             separator_color: look::SEPARATOR,
         };
         self.background = look::BACKGROUND;
@@ -306,10 +258,6 @@ impl MenuTheme {
         self.text = style(look::TEXT);
         self.text_small = style(look::TEXT_DIM);
         self.footer = style(look::TEXT_DIM);
-        self.help.position = None;
-        self.help.icon_color = look::TEXT;
-        self.help.text_color = look::TEXT_DIM;
-        self.help.font = font;
         self
     }
 }
@@ -331,7 +279,6 @@ mod tests {
             Rgba(0x0000_00FF).mix(Rgba(0xFF80_40FF), 0.5),
             Rgba(0x8040_20FF)
         );
-        assert_eq!(Rgba(0x1234_56FF).hex(), "#123456");
     }
 
     #[test]
@@ -340,8 +287,6 @@ mod tests {
         assert_eq!(theme.background, look::BACKGROUND);
         assert_eq!(theme.text.color, look::TEXT);
         assert_eq!(theme.text.selector_color, look::ACCENT);
-        assert_eq!(theme.help.text_color, look::TEXT_DIM);
-        assert_eq!(theme.help.position, None);
         assert!(
             theme.text.font.size.abs() < f32::EPSILON,
             "sizes follow the screen"

@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn unknown_language_falls_back_to_english() {
         let tr = Translator::new("tlh");
-        assert_eq!(tr.text("menu-continue"), "Continue");
+        assert_eq!(tr.text("menu-quit"), "Quit game");
         assert_eq!(tr.text("no-such-id"), "no-such-id");
     }
 
@@ -161,7 +161,6 @@ mod tests {
         for (code, source, _) in LANGUAGES {
             let translated = bundle(code, source);
             for id in [
-                "menu-continue",
                 "menu-quit",
                 "menu-save-quit",
                 "clock-date-format",
@@ -173,7 +172,6 @@ mod tests {
                 "audio-loading",
                 "help-audio",
                 "help-quit",
-                "menu-power-options",
                 "power-title",
                 "help-hold-unsaved",
                 "break-title",

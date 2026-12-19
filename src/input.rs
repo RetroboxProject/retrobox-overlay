@@ -30,10 +30,10 @@ pub enum Nav {
     Down,
     Left,
     Right,
-    /// The shoulder buttons (L, R): zoom in the manual, like ES's viewer.
+    /// The shoulder buttons (L, R): to the sliders and back.
     ZoomOut,
     ZoomIn,
-    /// The triggers (L2, R2) and Page Up/Down: pages in the manual.
+    /// The triggers (L2, R2) and Page Up/Down: also to the sliders and back.
     PrevPage,
     NextPage,
     Confirm,
@@ -64,8 +64,7 @@ pub enum Nav {
     Mute,
 }
 
-/// An input going down or coming back up: the manual moves and zooms while
-/// a direction or a shoulder is held, as ES's viewer does.
+/// An input going down or coming back up: a held direction repeats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Input {
     pub nav: Nav,

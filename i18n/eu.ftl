@@ -1,11 +1,6 @@
 # retrobox-overlay: eu
-menu-continue = Jarraitu
 menu-save-state = Gorde egoera
 menu-load-state = Kargatu egoera
-menu-manual = Argibide-eskuliburua
-menu-info = Jokoaren fitxa
-menu-controls = Kontrolak
-menu-achievements = Lorpenak
 menu-disc-tray = Ireki/itxi erretilua
 menu-open-tray = Ireki erretilua
 menu-close-tray = Itxi erretilua
@@ -22,7 +17,6 @@ menu-system = Sistema
 menu-standby = Lo modua
 menu-reboot = Berrabiarazi
 menu-poweroff = Itzali
-menu-power-options = Itzali…
 power-title = Energia aukerak
 menu-performance = Errendimendu-profila
 menu-brightness = Distira
@@ -50,11 +44,7 @@ help-back = ATZERA
 help-close = ITXI
 help-adjust = DOITU
 help-mute = ISILDU
-help-zoom = ZOOMA
-help-zoom-in = HANDIAGOTU
-help-zoom-out = TXIKIAGOTU
 help-move = MUGITU
-help-page = ORRIA
 
 menu-audio = Audioa
 audio-output = Irteerako gailua
@@ -68,33 +58,12 @@ osk-accents = Azentuak
 
 # the task screen: installing and downloading what Retrobox needs ({ $label } is
 # the emulator or content's name)
-help-scroll = DESPLAZATU
 help-cancel = UTZI
 
-# the game's page, the time played (the menu's status line), the controls page
-info-developer = Garatzailea
-info-publisher = Argitaratzailea
-info-released = Argitaratzea
-info-genre = Generoa
-info-players = Jokalariak
-info-rating = Balorazioa
-info-play-count = Jokatutako aldiak
-info-play-time = Jokatutako denbora
+# the time played (the menu's status line)
 break-title = Atseden bat?
 break-text = { $time } daramatzazu jolasten. Atseden hartu begiei eta luzatu pixka bat.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
-controls-pointer = Saguaren erakuslea
-controls-wheel = Saguaren gurpila
-controls-click-left = Ezkerreko klika
-controls-click-right = Eskuineko klika
-controls-click-middle = Erdiko klika
-controls-command = Komandoa
-controls-hold = eutsi
 
-# the achievements page (RetroAchievements)
-achievements-loading = Lorpenak kargatzen…
-achievements-failed = Ezin da RetroAchievements-ekin konektatu
-achievements-none = Joko honek ez du lorpenik
-achievements-summary = { $earned }/{ $total } · { $points }/{ $max } puntu

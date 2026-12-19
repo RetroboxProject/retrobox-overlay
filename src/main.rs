@@ -15,15 +15,11 @@
 //! options instead (sleep, restart, turn off): a popup in the middle of the
 //! screen, the System page's *Power off…*, or a power button's binding.
 
-mod achievements;
 mod app;
 mod config;
-mod controls;
 mod emulator;
-mod game_pages;
 mod i18n;
 mod input;
-mod manual;
 mod playtime;
 mod savestates;
 mod session;
@@ -44,9 +40,9 @@ use nix::sys::signal::{SigSet, Signal};
 use crate::app::{Content, Outcome, PowerOptions};
 use crate::config::Config;
 use crate::emulator::{EmuAction, Emulator, Request};
-use crate::game_pages::GamePages;
 use crate::i18n::Translator;
 use crate::input::Pad;
+use crate::playtime::PlayClock;
 use crate::savestates::{SaveStates, StateMode};
 use crate::session::{GameInfo, Session};
 use crate::system::performance::Performance;
@@ -104,9 +100,6 @@ directory) when no daemon runs; started again while open, it closes it.
                  session's key bindings run this)
   --version      print the version
   --help         print this help
-
-The game's manual (a PDF scraped by EmulationStation) is shown with
-poppler's pdftoppm and pdfinfo.
 
 Settings: overlay.ini in /etc/retrobox and ~/.config/retrobox.
 Log: stderr from a terminal, else ~/.local/state/retrobox/logs/overlay.log; RUST_LOG=debug for details.";
@@ -334,7 +327,6 @@ fn show_toast(
         subtitle: String::new(),
         emblem: None,
         items: Vec::new(),
-        buttons: Vec::new(),
         power: Vec::new(),
         power_options: PowerOptions::None,
         performance: None,
@@ -344,10 +336,6 @@ fn show_toast(
         new_pads: None,
         emulator: Emulator::none(),
         states: None,
-        manual: None,
-        info: None,
-        mappings: Vec::new(),
-        cheevos: None,
         play: None,
         translator,
         launched: std::time::Instant::now(),
@@ -430,15 +418,13 @@ fn run(
     let states = saves
         .clone()
         .map(|saves| StatesMenu::new(saves, &translator));
-    let pages = session
+    let play = session
         .as_ref()
         .filter(|_| !osk && !popup)
-        .map(|session| GamePages::new(session, &info, &translator))
-        .unwrap_or_default();
+        .and_then(PlayClock::new);
     let autosave = saves.as_ref().is_some_and(SaveStates::autoload);
     let Some(Entries {
         items,
-        buttons,
         power,
         power_options,
         performance,
@@ -446,7 +432,7 @@ fn run(
         &translator,
         &config,
         (osk, popup),
-        in_game.then_some((&emulator, &pages)),
+        in_game.then_some(&emulator),
         autosave,
         sender,
     )
@@ -478,7 +464,6 @@ fn run(
         subtitle,
         emblem: emblem(!in_game && !osk && !popup),
         items,
-        buttons,
         power,
         power_options,
         performance,
@@ -488,11 +473,7 @@ fn run(
         new_pads: Some(new_pads),
         emulator,
         states,
-        manual: pages.manual,
-        info: pages.info,
-        mappings: pages.controls,
-        cheevos: pages.cheevos,
-        play: pages.play,
+        play,
         translator,
         launched,
         small_clock,
@@ -520,7 +501,6 @@ fn run(
 fn after(outcome: Outcome, emulator: &Emulator, saves: Option<&SaveStates>, demo: bool) {
     match outcome {
         Outcome::Power(action) => power::perform(action),
-        Outcome::PowerOptions => show_power_options(&paths::runtime_dir()),
         Outcome::Quit | Outcome::SaveAndQuit | Outcome::QuitUnsaved if demo => {}
         Outcome::Quit => quit_game(),
         // the automatic state it would load next time is gone
@@ -724,25 +704,35 @@ fn power_page(
     )
 }
 
-/// The menu's entries and round buttons: a game's (with its emulator and
-/// whether it has a manual), or the system's (only the System entry, no
-/// buttons; the sliders come as they are found). `autosave`: whether quitting saves
-/// the automatic state; `power`: whether the System page offers anything.
+/// The menu's entries: a game's (its emulator's actions), then sleep,
+/// the System page (the Nintendo Switch's profiles) and quitting; or the system's, with
+/// only sleep and the System page (the sliders come as they are found). `autosave`: whether
+/// quitting saves the automatic state; `sleep`: whether the system can sleep; `system`:
+/// whether the System page offers anything.
 fn menus(
     translator: &Translator,
-    game: Option<(&Emulator, &GamePages)>,
+    game: Option<&Emulator>,
     autosave: bool,
-    power: bool,
-) -> (Vec<MenuItem>, Vec<MenuItem>) {
-    let system = power.then(|| MenuItem::new(translator.text("menu-system"), MenuAction::Power));
-    if let Some((emulator, pages)) = game {
-        let mut buttons = menu_buttons(translator, emulator, autosave);
-        buttons.extend(system);
-        (menu_items(translator, emulator, pages), buttons)
+    (sleep, system): (bool, bool),
+) -> Vec<MenuItem> {
+    let item = |key: &str, action| MenuItem::new(translator.text(key), action);
+    let mut items = Vec::new();
+    if let Some(emulator) = game {
+        items = menu_items(translator, emulator);
     } else {
         log::info!("no game running: the system's menu");
-        (system.into_iter().collect(), Vec::new())
     }
+    if sleep {
+        let action = MenuAction::PowerOption(power::PowerAction::Standby);
+        items.push(item(power::PowerAction::Standby.label_key(), action));
+    }
+    if system {
+        items.push(item("menu-system", MenuAction::Power));
+    }
+    if let Some(emulator) = game {
+        items.extend(quit_items(translator, emulator, autosave));
+    }
+    items
 }
 
 /// The theme, the settings, the language and its translations: those of
@@ -759,7 +749,6 @@ fn look() -> (MenuTheme, Config, String, Translator) {
 /// found).
 struct Entries {
     items: Vec<MenuItem>,
-    buttons: Vec<MenuItem>,
     /// The System page's own actions (the update).
     power: Vec<power::PowerAction>,
     power_options: PowerOptions,
@@ -773,7 +762,7 @@ fn entries(
     translator: &Translator,
     config: &Config,
     shown: (bool, bool),
-    game: Option<(&Emulator, &GamePages)>,
+    game: Option<&Emulator>,
     autosave: bool,
     sender: calloop::channel::Sender<system::Msg>,
 ) -> Option<Entries> {
@@ -782,25 +771,19 @@ fn entries(
     if popup {
         return (!options.is_empty()).then(|| Entries {
             items: power_items(translator, &options),
-            buttons: Vec::new(),
             power: Vec::new(),
             power_options: PowerOptions::Popup,
             performance: None,
         });
     }
     let (power, performance) = power_page(config, osk, sender);
-    let power_options = if options.is_empty() || osk {
-        PowerOptions::None
-    } else {
-        PowerOptions::Row
-    };
-    let system = power_options != PowerOptions::None || !power.is_empty() || performance.is_some();
-    let (items, buttons) = menus(translator, game, autosave, system);
+    let sleep = !osk && options.contains(&power::PowerAction::Standby);
+    let system = !power.is_empty() || performance.is_some();
+    let items = menus(translator, game, autosave, (sleep, system));
     Some(Entries {
         items,
-        buttons,
         power,
-        power_options,
+        power_options: PowerOptions::None,
         performance,
     })
 }
@@ -816,22 +799,6 @@ fn power_items(translator: &Translator, options: &[power::PowerAction]) -> Vec<M
             )
         })
         .collect()
-}
-
-/// The overlay is gone and the power options were asked for (the System
-/// page's *Power off…*): the daemon shows them (`--power`), or, without
-/// one, a new process of this program.
-fn show_power_options(runtime_dir: &Path) {
-    if let Some(pid) = instance::daemon_pid(runtime_dir) {
-        instance::ask_power(pid);
-        return;
-    }
-    let exe = paths::sibling_command("retrobox-overlay");
-    emulator::spawn(&[
-        exe.to_string_lossy().into_owned(),
-        "--show".into(),
-        "--power".into(),
-    ]);
 }
 
 /// The header: the game's name and the line under it, nothing over the
@@ -909,16 +876,15 @@ fn emulator_for(session: Option<&Session>, demo: bool) -> (Emulator, Option<Save
     (emulator, states)
 }
 
-/// The save states, the game's pages (manual, information, controls) and
+/// The save states and
 /// what the emulator can do.
-fn menu_items(translator: &Translator, emulator: &Emulator, pages: &GamePages) -> Vec<MenuItem> {
+fn menu_items(translator: &Translator, emulator: &Emulator) -> Vec<MenuItem> {
     let item = |key: &str, action| MenuItem::new(translator.text(key), action);
     let mut items = Vec::new();
     if emulator.has_slots() {
         items.push(item("menu-load-state", MenuAction::States(StateMode::Load)));
         items.push(item("menu-save-state", MenuAction::States(StateMode::Save)));
     }
-    items.extend(pages.items(translator));
     items.extend(
         emulator
             .actions()
@@ -930,21 +896,19 @@ fn menu_items(translator: &Translator, emulator: &Emulator, pages: &GamePages) -
     items
 }
 
-/// The round buttons under a game's entries: continue, quit (the System
-/// button comes last). Where the game loads the automatic state on start
-/// (`autosave`), quitting saves it first, and Quit held quits without
-/// saving.
-fn menu_buttons(translator: &Translator, emulator: &Emulator, autosave: bool) -> Vec<MenuItem> {
-    let item = |key: &str, action| MenuItem::new(translator.text(key), action);
-    let mut buttons = vec![item("menu-continue", MenuAction::Continue)];
+/// The last entries of a game's menu: quit. Where the game loads the automatic state on
+/// start (`autosave`), quitting saves it first, and Quit held quits without saving.
+fn quit_items(translator: &Translator, emulator: &Emulator, autosave: bool) -> Vec<MenuItem> {
     let autosave = autosave && emulator.has_slots();
-    let label = if autosave {
+    let key = if autosave {
         "menu-save-quit"
     } else {
         "menu-quit"
     };
-    buttons.push(item(label, MenuAction::Quit { autosave }));
-    buttons
+    vec![MenuItem::new(
+        translator.text(key),
+        MenuAction::Quit { autosave },
+    )]
 }
 
 /// Leave the game through retrobox-emukill, detached from the overlay.

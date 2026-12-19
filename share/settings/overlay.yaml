@@ -43,6 +43,6 @@ groups:
       - {section: osk, key: variant, kind: text}
       - {section: osk, key: model, kind: text}
       - {section: osk, key: options, kind: text}
-  - id: overlay_manual
+  - id: overlay_help
     settings:
-      - {section: manual, key: scaling, kind: choice, default: compositor, choices: [compositor, overlay]}
+      - {section: help, key: icons, kind: choice, default: nintendo, choices: [nintendo, xbox, playstation]}
