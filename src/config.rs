@@ -25,7 +25,7 @@
 //!                         ; playstation
 //!
 //! [display]
-//! dpi = 0                 ; the screen's pixels per inch, for the size of the
+//! dpi = 237               ; the screen's pixels per inch, for the size of the
 //!                         ; menu: 237 is the Nintendo Switch's; 0: it follows
 //!                         ; the screen's height
 //!
@@ -69,9 +69,10 @@ pub const FILE_NAME: &str = "overlay.ini";
 /// How long the hotkey is held to open the overlay, by default and at most:
 /// shorter would catch the hotkey's own combinations, longer feels broken.
 /// The rows' height, in lines of text (more for fingers).
-/// The density the sizes of the menu are designed for: the Nintendo Switch's
-/// screen (237 pixels per inch at 720 pixels of height).
-const REFERENCE_DPI: f32 = 237.0;
+/// The density the sizes of the menu are given for, at 720 pixels of height. A
+/// screen of 237 pixels per inch (the Nintendo Switch's) gets them 1.5 times
+/// larger: rows of about 8.5 mm, enough for a finger.
+const REFERENCE_DPI: f32 = 158.0;
 const REFERENCE_HEIGHT: f32 = 720.0;
 const MIN_DPI: f32 = 72.0;
 const MAX_DPI: f32 = 600.0;
@@ -260,7 +261,7 @@ impl Default for Config {
                 standby: true,
                 performance: true,
             },
-            dpi: 0.0,
+            dpi: 237.0,
             glyphs: GlyphSet::default(),
             sound_volume: SOUND_VOLUME,
             volume_toast: false,
@@ -537,18 +538,21 @@ fn set_keys(text: &str, section: &str, keys: &[(&str, &str)]) -> String {
 mod tests {
     #[test]
     fn the_density_follows_the_dpi_and_not_the_height() {
-        let mut config = Config::default();
+        let mut config = Config {
+            dpi: 0.0,
+            ..Config::default()
+        };
         // no dpi: the sizes follow the height
         assert!((config.density(1080) - 1.0).abs() < f32::EPSILON);
         // the reference screen: nothing changes
-        config.dpi = 237.0;
+        config.dpi = REFERENCE_DPI;
         assert!((config.density(720) - 1.0).abs() < 1e-6);
         // the same physical size on a screen twice as tall in pixels: a
         // density that halves the proportion to the height
         assert!((config.density(1440) - 0.5).abs() < 1e-6);
-        // a denser screen at the same resolution: larger
-        config.dpi = 474.0;
-        assert!((config.density(720) - 2.0).abs() < 1e-6);
+        // the Switch's screen: one and a half times larger
+        config.dpi = 237.0;
+        assert!((config.density(720) - 1.5).abs() < 1e-6);
     }
 
     use super::*;

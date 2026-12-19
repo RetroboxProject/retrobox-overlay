@@ -387,7 +387,7 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
 | `[volume]` | `toast`: show the volume when the volume keys change it (off) |
 | `[break]` | when a break is suggested: `after_min` of play (120; 0: never), then `every_min` (30; 0: once) |
 | `[help]` | `icons`: whose buttons the help shows (`nintendo`, `xbox` or `playstation`) |
-| `[display]` | `dpi`: the screen's pixels per inch, which sets the size of the menu (237 is the Nintendo Switch's; 0: it follows the height) |
+| `[display]` | `dpi`: the screen's pixels per inch, which sets the size of the menu (default 237, the Nintendo Switch's; 0: it follows the height) |
 | `[osk]` | keyboard layout, and the on-screen keyboard's size and edge (saved for you) |
 
 Day and month names follow the language: EmulationStation's when one is chosen there, else the
