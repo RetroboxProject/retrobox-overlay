@@ -194,7 +194,10 @@ mod look {
 /// take over.
 pub fn retrobox_font() -> PathBuf {
     const FILE: &str = "NunitoSans-Regular.ttf";
-    const FIXED: [&str; 2] = ["/usr/share/retrobox/fonts", "/usr/local/share/retrobox/fonts"];
+    const FIXED: [&str; 2] = [
+        "/usr/share/retrobox/fonts",
+        "/usr/local/share/retrobox/fonts",
+    ];
     retrobox_input::paths::layered_file(&format!("fonts/{FILE}"))
         .or_else(|| {
             FIXED
@@ -272,7 +275,11 @@ impl MenuTheme {
             ..Self::default()
         };
         // the buttons ES confirms and goes back with (its `InputConfig::AssignActionButtons`)
-        let (ok, back) = if invert_buttons { ("a", "b") } else { ("b", "a") };
+        let (ok, back) = if invert_buttons {
+            ("a", "b")
+        } else {
+            ("b", "a")
+        };
         theme.help.ok = ok.into();
         theme.help.back = back.into();
         theme.with_retrobox_look()
@@ -335,16 +342,25 @@ mod tests {
         assert_eq!(theme.text.selector_color, look::ACCENT);
         assert_eq!(theme.help.text_color, look::TEXT_DIM);
         assert_eq!(theme.help.position, None);
-        assert!(theme.text.font.size.abs() < f32::EPSILON, "sizes follow the screen");
+        assert!(
+            theme.text.font.size.abs() < f32::EPSILON,
+            "sizes follow the screen"
+        );
         assert_eq!(theme.language, "es_ES");
         assert!(theme.clock12h && theme.invert_buttons);
-        assert_eq!((theme.help.ok.as_str(), theme.help.back.as_str()), ("a", "b"));
+        assert_eq!(
+            (theme.help.ok.as_str(), theme.help.back.as_str()),
+            ("a", "b")
+        );
     }
 
     #[test]
     fn the_buttons_have_ess_default_layout() {
         let theme = MenuTheme::from_settings(String::new(), false, false);
         assert!(theme.language.is_empty() && !theme.clock12h && !theme.invert_buttons);
-        assert_eq!((theme.help.ok.as_str(), theme.help.back.as_str()), ("b", "a"));
+        assert_eq!(
+            (theme.help.ok.as_str(), theme.help.back.as_str()),
+            ("b", "a")
+        );
     }
 }

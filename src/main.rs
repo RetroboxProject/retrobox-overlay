@@ -310,9 +310,7 @@ fn volume_key(key: volume::Key, log: Option<&std::fs::File>) -> Result<()> {
         .socket
         .try_clone()
         .context("cannot share the volume toast's socket")?;
-    let result = show_toast(config, Some(feed), |_| {
-        Ok(toast::Toast::volume(level))
-    });
+    let result = show_toast(config, Some(feed), |_| Ok(toast::Toast::volume(level)));
     shown.end();
     result
 }
