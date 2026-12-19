@@ -142,7 +142,7 @@ impl ToastCard {
 fn card(theme: &MenuTheme, width: f32, height: f32, pad: f32) -> Option<Pixmap> {
     let mut pixmap = Pixmap::new(width as u32, height as u32)?;
     let path = rounded_rect(0.0, 0.0, width, height, pad * 0.6)?;
-    fill_path(&mut pixmap, &path, theme.background.center_color);
+    fill_path(&mut pixmap, &path, theme.background);
     Some(pixmap)
 }
 

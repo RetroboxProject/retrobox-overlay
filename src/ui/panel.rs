@@ -541,7 +541,7 @@ impl Panel {
             emblem: None,
             popup: false,
             status: None,
-            background: theme.background.center_color,
+            background: theme.background,
             title_element,
             text,
             small,

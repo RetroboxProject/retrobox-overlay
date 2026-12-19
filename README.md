@@ -7,8 +7,8 @@ input daemon that opens it and maps controllers to keys.
 
 Hold the controller's **hotkey** (Home/Guide, or Select where there is none) for a moment or press
 **Ctrl+Shift+O** while
-playing: a side menu slides in over the dimmed game, drawn in the menu style of the active
-EmulationStation theme, with a clock on the other side. From there you load and save states,
+playing: a side menu slides in over the dimmed game, in Retrobox's own dark look with blue
+accents, with a clock on the other side. From there you load and save states,
 read the game's manual, reset, change the volume or the brightness, or leave the game.
 
 It is a small Rust program (a few MB, about 35 ms from the button to the menu on screen). The
@@ -52,9 +52,12 @@ runs only while it is shown.
   of the screen (on the menu's side, in its colours) suggests a break, with a sound, and goes
   away on its own a few seconds later. `[break]` in `overlay.ini` sets when, or turns it off.
   Other programs can show toasts too (see [Toasts](#toasts)).
-* **The theme's look:** colours, fonts, selector and help prompts come from the theme
-  EmulationStation is using, scaled to the screen. Without one it looks like ES's default
-  menus.
+* **A look of its own:** dark (`#181821`) with a blue selection, in Nunito Sans (retrobox-core's
+  `share/fonts`; Noto Sans, DejaVu or Liberation when it is not installed), scaled to the
+  screen. No theme is involved: from EmulationStation it only takes its settings
+  (`es_settings.cfg`): the language, the 12-hour clock and the buttons' layout. A
+  `NunitoSans-Regular.ttf` (and `-Bold`) in
+  `~/.config/retrobox/fonts/` or `/etc/retrobox/fonts/` replaces the font.
 * **Either side of the screen** (`side = left` in `overlay.ini`), a big or small clock, taller
   rows for touch screens.
 
@@ -256,7 +259,7 @@ read some controllers' raw HID device instead of evdev (SDL does for a few) stil
 flowchart LR
     core["retrobox-core<br/>(launcher)"] -- "starts with ES<br/>(systemd user unit)" --> inputd["retrobox-inputd<br/>input daemon"]
     core -- "session.json<br/>control channel" --> overlay
-    es["EmulationStation"] -- "es-menu-theme.json<br/>game.xml" --> overlay
+    es["EmulationStation"] -- "es_settings.cfg<br/>game.xml" --> overlay
     inputd -- "hotkey held" --> overlay["retrobox-overlay --show<br/>the menu"]
     inputd -- "pad profile" --> uinput["virtual keyboard<br/>and mouse"]
 ```
@@ -293,9 +296,9 @@ What they read:
   pad profile and the launcher's **control channel**, through which the overlay asks for
   things (load a state, change the disc...). The launcher does them the best way the emulator
   allows: RetroArch's command pipe, a key chord on a virtual keyboard, or a command.
-* **`es-menu-theme.json`**: the menu theme EmulationStation resolved (colours, fonts and
-  their sizes, help prompts), exported by Retrobox's EmulationStation build. The last one is
-  kept for when there is none yet.
+* **`es_settings.cfg`**: EmulationStation's settings (`~/.config/retrobox/frontend/.emulationstation/`).
+  The overlay takes the language, the 12-hour clock, the buttons' layout and the sound options
+  from it; the look is its own.
 * **`/tmp/game.xml`**: the game's scraped information, exported by EmulationStation at launch,
   with the time played before (`gametime`); `session.json`'s `start_time` gives this time's.
 * **`kblayout.svg`**, among EmulationStation's resources: the keyboard of the controls page.
@@ -354,7 +357,7 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
   frontend is the window in front of a running game (`home.json` says so), the overlay opens as it
   does with no game: only the system's menu (System page, sliders), none of the game's entries
   (save states, discs, reset, its pages) and no on-screen keyboard, since there is no game
-  window to type on. The theme is still EmulationStation's.
+  window to type on.
 * **The game keeps the focus.** Opened from a controller, the overlay does not take the
   keyboard (`take_keyboard = auto`): many games slow down when they lose the focus. Opened
   from the keyboard it takes it, and closes when another window gets it (Alt+Tab).

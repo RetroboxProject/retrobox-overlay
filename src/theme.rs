@@ -1,21 +1,13 @@
-//! The menu style EmulationStation draws with, as it exports it
-//! (`es-menu-theme.json`, retrobox-emulationstation patches 0006 and 0008:
-//! when it starts, when its themes are reloaded or its settings saved, and
-//! before each game).
-//!
-//! The last one is kept in the state directory, for when the runtime
-//! directory has none yet (each boot empties it; an EmulationStation without
-//! patch 0008 only exports on a game launch). Every value has
-//! EmulationStation's own default (`ThemeData.h`), so the overlay still looks
-//! like ES's default menus when there is no file at all.
+//! The look of the overlay's screens: Retrobox's own (dark, with a blue accent and Nunito
+//! Sans), the same whatever theme EmulationStation uses. From EmulationStation it takes only
+//! its settings (`es_settings.cfg`): the language, the 12-hour clock and the buttons' layout.
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Deserializer};
+use retrobox_input::es_settings;
 
-/// A colour as ES writes it: `RRGGBBAA`.
+/// A colour: `RRGGBBAA`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rgba(pub u32);
 
@@ -73,16 +65,8 @@ impl Rgba {
     }
 }
 
-impl<'de> Deserialize<'de> for Rgba {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        Self::parse(&text).ok_or_else(|| serde::de::Error::custom(format!("bad colour {text:?}")))
-    }
-}
-
-/// A font as ES uses it: file and sizes in pixels on ES's screen.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+/// A font: file and sizes in pixels on the reference screen (0: the size follows the screen).
+#[derive(Debug, Clone, Default)]
 pub struct FontSpec {
     pub path: PathBuf,
     pub size: f32,
@@ -91,8 +75,7 @@ pub struct FontSpec {
 }
 
 /// A text element of the menu (title, rows, small text, footer).
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct TextStyle {
     pub font: FontSpec,
     pub color: Rgba,
@@ -129,27 +112,6 @@ impl Default for TextStyle {
     }
 }
 
-/// The menu background (a tinted 9-patch in ES).
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Background {
-    pub color: Rgba,
-    pub center_color: Rgba,
-    pub path: PathBuf,
-    pub corner_size: (f32, f32),
-}
-
-impl Default for Background {
-    fn default() -> Self {
-        Self {
-            color: Rgba(0xFFFF_FFFF),
-            center_color: Rgba(0xFFFF_FFFF),
-            path: PathBuf::new(),
-            corner_size: (16.0, 16.0),
-        }
-    }
-}
-
 /// Where the help prompts' icons are when the theme names none: the
 /// resources of Retrobox's EmulationStation.
 pub fn es_help_icons() -> PathBuf {
@@ -158,8 +120,7 @@ pub fn es_help_icons() -> PathBuf {
 
 /// The help prompts at the bottom of the screen (`helpsystem` of the theme's
 /// system view, ES's `HelpStyle`), in pixels on ES's screen.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct HelpTheme {
     /// ES's "Show help prompts".
     pub visible: bool,
@@ -209,9 +170,43 @@ impl Default for HelpTheme {
     }
 }
 
-/// ES's screen when it exported the theme.
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(default)]
+/// Retrobox's own look: what every screen of the overlay is drawn with, whatever theme
+/// EmulationStation is using.
+mod look {
+    use super::Rgba;
+
+    /// The panel's background.
+    pub const BACKGROUND: Rgba = Rgba(0x1818_21FF);
+    pub const TEXT: Rgba = Rgba(0xF4F4_F6FF);
+    /// Secondary text: the subtitle, the help prompts.
+    pub const TEXT_DIM: Rgba = Rgba(0xC9C9_D1FF);
+    /// The blue of the selection.
+    pub const ACCENT: Rgba = Rgba(0x1AD0_F0FF);
+    /// The text over the accent.
+    pub const ON_ACCENT: Rgba = BACKGROUND;
+    pub const SEPARATOR: Rgba = Rgba(0x2E2E_3AFF);
+}
+
+/// The font of Retrobox's screens, retrobox-core's Nunito Sans (a static Regular, with its
+/// `-Bold` next to it): through the layered `share/` (so `~/.config/retrobox/fonts/` or
+/// `/etc/retrobox/fonts/` can replace it), else at the fixed paths the packages and
+/// `install.sh` link it at. Empty when there is none: the fallbacks of [`Fonts`](crate::ui::text::Fonts)
+/// take over.
+pub fn retrobox_font() -> PathBuf {
+    const FILE: &str = "NunitoSans-Regular.ttf";
+    const FIXED: [&str; 2] = ["/usr/share/retrobox/fonts", "/usr/local/share/retrobox/fonts"];
+    retrobox_input::paths::layered_file(&format!("fonts/{FILE}"))
+        .or_else(|| {
+            FIXED
+                .iter()
+                .map(|dir| Path::new(dir).join(FILE))
+                .find(|path| path.is_file())
+        })
+        .unwrap_or_default()
+}
+
+/// The screen the sizes of a theme are given for: they are scaled to the real one.
+#[derive(Debug, Clone, Copy)]
 pub struct Screen {
     pub width: u32,
     pub height: u32,
@@ -226,15 +221,14 @@ impl Default for Screen {
     }
 }
 
-/// The whole exported menu theme.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+/// What every screen of the overlay is drawn with.
+#[derive(Debug, Clone)]
 pub struct MenuTheme {
     pub screen: Screen,
     pub language: String,
     pub invert_buttons: bool,
     pub clock12h: bool,
-    pub background: Background,
+    pub background: Rgba,
     pub title: TextStyle,
     pub text: TextStyle,
     pub text_small: TextStyle,
@@ -249,7 +243,7 @@ impl Default for MenuTheme {
             language: String::new(),
             invert_buttons: false,
             clock12h: false,
-            background: Background::default(),
+            background: look::BACKGROUND,
             title: TextStyle::with_colors(0x5555_55FF, 0x5555_55FF, 0x5555_55FF, 0xFFFF_FFFF),
             text: TextStyle::default(),
             text_small: TextStyle::default(),
@@ -260,49 +254,56 @@ impl Default for MenuTheme {
 }
 
 impl MenuTheme {
-    /// EmulationStation's menu theme, from `path`; kept in `kept` for the
-    /// next time `path` is missing (and read from there then).
-    pub fn load_or_kept(path: &Path, kept: &Path) -> Self {
-        match fs::read_to_string(path) {
-            Ok(text) => {
-                // written only when it changed
-                if fs::read_to_string(kept).ok().as_deref() != Some(text.as_str()) {
-                    let written = kept
-                        .parent()
-                        .map_or(Ok(()), fs::create_dir_all)
-                        .and_then(|()| fs::write(kept, &text));
-                    if let Err(err) = written {
-                        log::debug!("cannot keep the menu theme in {}: {err}", kept.display());
-                    }
-                }
-                log::info!("menu theme: {}", path.display());
-                Self::parse(&text, path)
-            }
-            Err(_) => {
-                if let Ok(text) = fs::read_to_string(kept) {
-                    log::info!(
-                        "no menu theme at {} yet: the last one ({})",
-                        path.display(),
-                        kept.display()
-                    );
-                    Self::parse(&text, kept)
-                } else {
-                    log::warn!(
-                        "no menu theme at {} (is retrobox-emulationstation up to date?): \
-                         EmulationStation's defaults",
-                        path.display()
-                    );
-                    Self::default()
-                }
-            }
-        }
+    /// The overlay's theme: Retrobox's look, with the language, the 12-hour clock and the
+    /// buttons' layout of EmulationStation's settings.
+    pub fn load() -> Self {
+        Self::from_settings(
+            es_settings::language(),
+            es_settings::clock12h(),
+            es_settings::invert_buttons(),
+        )
     }
 
-    fn parse(text: &str, path: &Path) -> Self {
-        serde_json::from_str(text).unwrap_or_else(|err| {
-            log::warn!("cannot read the menu theme {}: {err}", path.display());
-            Self::default()
-        })
+    fn from_settings(language: String, clock12h: bool, invert_buttons: bool) -> Self {
+        let mut theme = Self {
+            language,
+            invert_buttons,
+            clock12h,
+            ..Self::default()
+        };
+        // the buttons ES confirms and goes back with (its `InputConfig::AssignActionButtons`)
+        let (ok, back) = if invert_buttons { ("a", "b") } else { ("b", "a") };
+        theme.help.ok = ok.into();
+        theme.help.back = back.into();
+        theme.with_retrobox_look()
+    }
+
+    /// The same theme in Retrobox's look: dark, with a blue accent and Nunito Sans.
+    #[must_use]
+    pub fn with_retrobox_look(mut self) -> Self {
+        let font = FontSpec {
+            path: retrobox_font(),
+            ..FontSpec::default()
+        };
+        let style = |color: Rgba| TextStyle {
+            font: font.clone(),
+            color,
+            selected_color: look::ON_ACCENT,
+            selector_color: look::ACCENT,
+            selector_color_end: look::ACCENT,
+            selector_gradient_type: String::new(),
+            separator_color: look::SEPARATOR,
+        };
+        self.background = look::BACKGROUND;
+        self.title = style(look::TEXT);
+        self.text = style(look::TEXT);
+        self.text_small = style(look::TEXT_DIM);
+        self.footer = style(look::TEXT_DIM);
+        self.help.position = None;
+        self.help.icon_color = look::TEXT;
+        self.help.text_color = look::TEXT_DIM;
+        self.help.font = font;
+        self
     }
 }
 
@@ -318,35 +319,32 @@ mod tests {
     }
 
     #[test]
-    fn partial_export_keeps_defaults() {
-        let theme: MenuTheme = serde_json::from_str(
-            r#"{"version": 1, "text": {"color": "FF0000FF", "font": {"size": 30, "height": 45}},
-                "screen": {"width": 1280, "height": 720}}"#,
-        )
-        .unwrap();
-        assert_eq!(theme.text.color, Rgba(0xFF00_00FF));
-        assert_eq!(theme.text.selected_color, Rgba(0xFFFF_FFFF));
+    fn mixes_colours() {
         assert_eq!(
             Rgba(0x0000_00FF).mix(Rgba(0xFF80_40FF), 0.5),
             Rgba(0x8040_20FF)
         );
         assert_eq!(Rgba(0x1234_56FF).hex(), "#123456");
-        assert_eq!(theme.title.color, Rgba(0x5555_55FF));
-        assert_eq!(theme.screen.height, 720);
-        assert_eq!(theme.help.ok, "b");
     }
 
     #[test]
-    fn parses_the_help_style() {
-        let theme: MenuTheme = serde_json::from_str(
-            r#"{"help": {"visible": true, "position": [23.0, 1027.6], "origin": [0, 0],
-                "iconColor": "FFFFFFFF", "textColor": "C0C0C0FF",
-                "font": {"path": "/f.ttf", "size": 27, "letterHeight": 19},
-                "icons": {"a": "/t/a.svg"}, "ok": "a", "back": "b"}}"#,
-        )
-        .unwrap();
-        assert_eq!(theme.help.position, Some((23.0, 1027.6)));
-        assert_eq!(theme.help.icons["a"], Path::new("/t/a.svg"));
-        assert_eq!(theme.help.back, "b");
+    fn the_look_is_retrobox_s_and_the_settings_are_es_s() {
+        let theme = MenuTheme::from_settings("es_ES".into(), true, true);
+        assert_eq!(theme.background, look::BACKGROUND);
+        assert_eq!(theme.text.color, look::TEXT);
+        assert_eq!(theme.text.selector_color, look::ACCENT);
+        assert_eq!(theme.help.text_color, look::TEXT_DIM);
+        assert_eq!(theme.help.position, None);
+        assert!(theme.text.font.size.abs() < f32::EPSILON, "sizes follow the screen");
+        assert_eq!(theme.language, "es_ES");
+        assert!(theme.clock12h && theme.invert_buttons);
+        assert_eq!((theme.help.ok.as_str(), theme.help.back.as_str()), ("a", "b"));
+    }
+
+    #[test]
+    fn the_buttons_have_ess_default_layout() {
+        let theme = MenuTheme::from_settings(String::new(), false, false);
+        assert!(theme.language.is_empty() && !theme.clock12h && !theme.invert_buttons);
+        assert_eq!((theme.help.ok.as_str(), theme.help.back.as_str()), ("b", "a"));
     }
 }

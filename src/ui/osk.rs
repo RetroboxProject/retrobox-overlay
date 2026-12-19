@@ -206,7 +206,7 @@ impl Osk {
             icons,
             layer: Layer::Letters,
             shift: true,
-            background: theme.background.center_color,
+            background: theme.background,
             separator: style.separator_color,
             text_color: style.color,
             selected_text: style.selected_color,

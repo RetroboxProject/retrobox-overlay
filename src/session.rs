@@ -75,8 +75,6 @@ pub struct Session {
     #[serde(default)]
     pub game_info: String,
     #[serde(default)]
-    pub menu_theme: String,
-    #[serde(default)]
     pub savestates: Option<SaveStatesInfo>,
     /// Whether the overlay may open over this game (the `overlay` setting,
     /// global, per system or per game).
@@ -124,11 +122,6 @@ impl Session {
     /// How long the game has been running: its emulator's age.
     pub fn running_for(&self) -> Option<Duration> {
         retrobox_input::breaks::game_age(self.start_time)
-    }
-
-    /// The menu theme file EmulationStation wrote, if the session names one.
-    pub fn menu_theme_path(&self) -> Option<PathBuf> {
-        (!self.menu_theme.is_empty()).then(|| PathBuf::from(&self.menu_theme))
     }
 }
 

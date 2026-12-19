@@ -76,13 +76,6 @@ pub fn log_file(name: &str) -> PathBuf {
     state_dir().join("logs").join(name)
 }
 
-/// The last menu theme EmulationStation exported, kept across sessions:
-/// the runtime directory is emptied on each boot, and an EmulationStation
-/// without patch 0008 exports it only when a game starts.
-pub fn kept_menu_theme() -> PathBuf {
-    state_dir().join("overlay-menu-theme.json")
-}
-
 /// Where the packages install Retrobox (outside a Retrobox session, such as
 /// from a terminal, `RETROBOX_ROOTDIR` is not set).
 const PACKAGED_ROOT: &str = "/opt/retrobox";

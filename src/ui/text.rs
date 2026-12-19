@@ -1,6 +1,7 @@
-//! Text with the theme's fonts (cosmic-text) drawn into tiny-skia pixmaps.
+//! Text with Retrobox's font (cosmic-text) drawn into tiny-skia pixmaps.
 //!
-//! Only the fonts the theme names and a couple of common fallbacks are loaded
+//! Only the fonts the theme names (Retrobox's own, see `MenuTheme::with_retrobox_look`) and a
+//! couple of common fallbacks are loaded
 //! (scanning every system font would cost a noticeable part of the start-up);
 //! the whole system set is used only when none of the fallbacks exists.
 //! Each one's bold face is loaded too when it sits next to it (as
@@ -18,16 +19,9 @@ use tiny_skia::Pixmap;
 
 use crate::theme::Rgba;
 
-/// Fonts with the scripts the overlay's languages need (Latin, Cyrillic), the
-/// first one that exists being the default: Ubuntu Condensed, as
-/// EmulationStation's own (its resource first, see `fallback_fonts`, else
-/// the distribution's).
+/// Fonts with the scripts the overlay's languages need (Latin, Cyrillic), for when Retrobox's
+/// own (see `fallback_fonts`) is not installed: the first one that exists is the default.
 const FALLBACK_FONTS: &[&str] = &[
-    "/usr/share/fonts/truetype/ubuntu/UbuntuCondensed-Regular.ttf",
-    "/usr/share/fonts/truetype/ubuntu/Ubuntu-C.ttf",
-    "/usr/share/fonts/ubuntu/UbuntuCondensed-Regular.ttf",
-    "/usr/share/fonts/ubuntu-fonts/UbuntuCondensed-Regular.ttf",
-    "/usr/share/fonts/ubuntu/Ubuntu-C.ttf",
     "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
     "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
     "/usr/share/fonts/noto/NotoSans-Regular.ttf",
@@ -137,13 +131,11 @@ pub struct Fonts {
 
 /// The bold face next to a font file: `Name-Bold.ttf` for
 /// `Name-Regular.ttf` (or `Name.ttf`), if there is one.
-/// The fallback fonts, EmulationStation's own first.
+/// The fallback fonts, Retrobox's own (Nunito Sans) first.
 fn fallback_fonts() -> Vec<PathBuf> {
-    std::iter::once(retrobox_input::paths::frontend_resource(
-        "ubuntu_condensed.ttf",
-    ))
-    .chain(FALLBACK_FONTS.iter().map(PathBuf::from))
-    .collect()
+    std::iter::once(crate::theme::retrobox_font())
+        .chain(FALLBACK_FONTS.iter().map(PathBuf::from))
+        .collect()
 }
 
 fn bold_sibling(path: &Path) -> Option<PathBuf> {

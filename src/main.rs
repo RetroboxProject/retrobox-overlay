@@ -249,7 +249,7 @@ fn toast_screen(request: toast::Request) -> Result<()> {
     }
     let session = Session::load(&runtime_dir);
     let config = Config::load(&paths::config_dirs());
-    show_toast(&runtime_dir, session.as_ref(), config, None, |translator| {
+    show_toast(config, None, |translator| {
         Ok(match request {
             toast::Request::Given(toast) => toast,
             toast::Request::Break => {
@@ -310,8 +310,7 @@ fn volume_key(key: volume::Key, log: Option<&std::fs::File>) -> Result<()> {
         .socket
         .try_clone()
         .context("cannot share the volume toast's socket")?;
-    let session = Session::load(&runtime_dir);
-    let result = show_toast(&runtime_dir, session.as_ref(), config, Some(feed), |_| {
+    let result = show_toast(config, Some(feed), |_| {
         Ok(toast::Toast::volume(level))
     });
     shown.end();
@@ -320,16 +319,11 @@ fn volume_key(key: volume::Key, log: Option<&std::fs::File>) -> Result<()> {
 
 /// Show a toast, in the menu's theme and language (`toast_for` writes it).
 fn show_toast(
-    runtime_dir: &Path,
-    session: Option<&Session>,
     config: Config,
     feed: Option<std::os::unix::net::UnixDatagram>,
     toast_for: impl FnOnce(&Translator) -> Result<toast::Toast>,
 ) -> Result<()> {
-    let theme_path = session
-        .and_then(Session::menu_theme_path)
-        .unwrap_or_else(|| runtime_dir.join("es-menu-theme.json"));
-    let theme = MenuTheme::load_or_kept(&theme_path, &paths::kept_menu_theme());
+    let theme = MenuTheme::load();
     let language = i18n::preferred_language(&theme.language);
     let translator = Translator::new(&language);
     let toast = toast_for(&translator)?;
@@ -421,7 +415,7 @@ fn run(
         read_controls(&screens, sender.clone());
     }
 
-    let (look_session, session) = running_games(&runtime_dir);
+    let session = running_game(&runtime_dir);
     // the power options are there even where a game turns the menu off
     if !popup && !overlay_allowed(demo, osk, session.as_ref()) {
         return Ok(());
@@ -429,7 +423,7 @@ fn run(
     // the overlay comes up alone: no toast over it, or taking its focus away
     toast::close_shown(&runtime_dir);
 
-    let (theme, config, language, translator) = look(&runtime_dir, look_session.as_ref());
+    let (theme, config, language, translator) = look();
 
     let in_game = session.is_some() || demo;
     let (info, subtitle) = heading(session.as_ref(), (osk, popup), &translator);
@@ -592,15 +586,10 @@ fn read_controls(
     system::read_volume(sender);
 }
 
-/// The running game, twice: for the theme (EmulationStation's, whoever is
-/// in front), and for the menu, which is the game's unless EmulationStation
-/// is in front of it (the game is on standby then: the system's menu).
-fn running_games(runtime_dir: &Path) -> (Option<Session>, Option<Session>) {
-    let session = Session::load(runtime_dir);
-    let menu = session
-        .clone()
-        .and_then(|session| session.in_front(runtime_dir));
-    (session, menu)
+/// The game the menu is for: the running one, unless EmulationStation is in front of it (the
+/// game is on standby then: the system's menu).
+fn running_game(runtime_dir: &Path) -> Option<Session> {
+    Session::load(runtime_dir).and_then(|session| session.in_front(runtime_dir))
 }
 
 /// Whether the game lets this overlay open (see `osk_allowed`).
@@ -760,11 +749,8 @@ fn menus(
 
 /// The theme, the settings, the language and its translations: those of
 /// the running game's EmulationStation, else the last ones kept.
-fn look(runtime_dir: &Path, session: Option<&Session>) -> (MenuTheme, Config, String, Translator) {
-    let theme_path = session
-        .and_then(Session::menu_theme_path)
-        .unwrap_or_else(|| runtime_dir.join("es-menu-theme.json"));
-    let theme = MenuTheme::load_or_kept(&theme_path, &paths::kept_menu_theme());
+fn look() -> (MenuTheme, Config, String, Translator) {
+    let theme = MenuTheme::load();
     let config = Config::load(&paths::config_dirs());
     let language = i18n::preferred_language(&theme.language);
     let translator = Translator::new(&language);
