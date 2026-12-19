@@ -38,7 +38,6 @@ pub const MIN_SCROLL: f32 = 0.5;
 
 // MenuComponent.h / Font.h, as fractions of the screen height
 const TITLE_VERT_PADDING: f32 = 0.03;
-const TITLE_WITHSUB_VERT_PADDING: f32 = 0.024;
 const SUBTITLE_VERT_PADDING: f32 = 0.012;
 /// The system menu's emblem (see `Panel::emblem`): how much of the title's
 /// box it fills, and of the panel's width at most.
@@ -46,7 +45,9 @@ const EMBLEM_HEIGHT: f32 = 0.8;
 const EMBLEM_WIDTH: f32 = 0.3;
 pub(super) const FONT_SIZE_SMALL: f32 = 0.0183;
 pub(super) const FONT_SIZE_MEDIUM: f32 = 0.0232;
-const FONT_SIZE_LARGE: f32 = 0.032;
+const FONT_SIZE_LARGE: f32 = 0.028;
+/// The back arrow of a page, relative to the title's capitals.
+const BACK_ARROW: f32 = 1.2;
 const LINE_SPACING: f32 = 1.5;
 /// The panel's width, relative to the screen's height (and to its width as a least).
 const WIDTH_OF_HEIGHT: f32 = 0.4634;
@@ -462,7 +463,6 @@ pub struct Panel {
     /// screen's density.
     unit: f32,
     title: String,
-    subtitle: String,
     /// The scrolling entries.
     items: Vec<MenuItem>,
     /// The sliders, pinned at the bottom (brightness first).
@@ -515,7 +515,6 @@ impl Panel {
         density: f32,
         _fonts: &mut Fonts,
         title: &str,
-        subtitle: &str,
         items: Vec<MenuItem>,
     ) -> Self {
         let (width, height) = (screen.0 as f32, screen.1 as f32);
@@ -538,8 +537,7 @@ impl Panel {
             width: panel_width.round() as u32,
             screen_height: height,
             unit: height * density,
-            title: title.to_uppercase(),
-            subtitle: subtitle.to_owned(),
+            title: title.to_owned(),
             items,
             sliders: Vec::new(),
             selected: Target::Item(0),
@@ -1176,15 +1174,15 @@ impl Panel {
         (self.unit / 540.0).max(1.0).round()
     }
 
-    /// The header's two lines: the game and "developer · year", or on a
-    /// save state page, the page and the game.
-    fn header_texts(&self) -> (&str, &str) {
-        match &self.page {
-            // a page of choices needs no more than its name
-            Some(page @ Page::List(_)) => (page.title(), ""),
-            Some(page) => (page.title(), &self.title),
-            None => (&self.title, &self.subtitle),
-        }
+    /// The header's title: the page's, else the game's.
+    fn header_title(&self) -> &str {
+        self.page.as_ref().map_or(self.title.as_str(), Page::title)
+    }
+
+    /// Whether the header has a title row: a title, or the emblem in its
+    /// place on the main page.
+    fn has_title(&self) -> bool {
+        !self.header_title().is_empty() || (self.page.is_none() && self.emblem.is_some())
     }
 
     /// The status line, shown on the main page only.
@@ -1195,14 +1193,10 @@ impl Panel {
             .flatten()
     }
 
-    /// The small lines under the title: the subtitle and the status line.
-    fn header_lines(&self) -> usize {
-        usize::from(!self.header_texts().1.is_empty()) + usize::from(self.status_line().is_some())
-    }
-
     /// The status line's height (0: nothing to show).
     fn status_bar_height(&self) -> f32 {
-        if self.status_bar.is_empty() {
+        // the sub-pages are not the menu's top: no status line there
+        if self.status_bar.is_empty() || self.page.is_some() {
             0.0
         } else {
             let line = StatusLine::of_small(&self.small);
@@ -1214,18 +1208,34 @@ impl Panel {
         self.status_bar_height() + self.title_height()
     }
 
-    /// The header without the status line.
-    fn title_height(&self) -> f32 {
-        let h = self.unit;
-        match self.header_lines() {
-            0 => self.title_element.letter_height + h * TITLE_VERT_PADDING,
-            lines => {
-                self.title_element.letter_height
-                    + h * TITLE_WITHSUB_VERT_PADDING
-                    + self.small.font.line_height * lines as f32
-                    + h * SUBTITLE_VERT_PADDING
-            }
+    /// The title row's height: the title's capitals and the space around.
+    fn title_row(&self) -> f32 {
+        self.title_element.letter_height + self.unit * TITLE_VERT_PADDING
+    }
+
+    /// The space above the title when there is no status line over it.
+    fn title_inset(&self) -> f32 {
+        if self.has_title() && self.status_bar_height() == 0.0 {
+            self.margin()
+        } else {
+            0.0
         }
+    }
+
+    /// The header without the status line: the title row (if any) and the
+    /// disc line; with none of them, a margin under the status line.
+    fn title_height(&self) -> f32 {
+        let mut height = self.title_inset();
+        if self.has_title() {
+            height += self.title_row();
+        }
+        if self.status_line().is_some() {
+            height += self.small.font.line_height + self.unit * SUBTITLE_VERT_PADDING;
+        }
+        if height == 0.0 && self.status_bar_height() > 0.0 {
+            height = self.margin();
+        }
+        height
     }
 
     /// Draw the whole panel for a surface of this height, on the `last`
@@ -1334,56 +1344,51 @@ impl Panel {
         }
     }
 
-    /// The header: its title, fitted to the width, and the smaller lines,
-    /// from `top`, `header` high.
+    /// The header: the title, at the left (after a back arrow on a page),
+    /// and the disc line under it, from `top`.
     fn draw_header(&self, pixmap: &mut Pixmap, fonts: &mut Fonts, padding: f32, at: (f32, f32)) {
-        let (top, header) = at;
+        let (top, _) = at;
         let inner = self.width as f32 - 2.0 * padding;
-        let (title, subtitle) = self.header_texts();
-        let small_height = self.small.font.line_height;
-        let lines = self.header_lines();
-        let title_box_height = if lines == 0 {
-            header
-        } else {
-            header - small_height * lines as f32 - self.unit * SUBTITLE_VERT_PADDING
-        };
-        if title.is_empty() {
-            if let Some(emblem) = self.emblem {
-                self.draw_emblem(pixmap, emblem, (top, title_box_height));
+        let title = self.header_title();
+        let mut y = top + self.title_inset();
+        if self.has_title() {
+            let row = self.title_row();
+            if title.is_empty() {
+                if let Some(emblem) = self.emblem {
+                    self.draw_emblem(pixmap, emblem, (y, row));
+                }
+            } else {
+                let color = self.title_element.style.color;
+                let (mut x, mut room) = (padding, inner);
+                if self.page.is_some() {
+                    let size = (self.title_element.letter_height * BACK_ARROW).round();
+                    draw_icon(
+                        pixmap,
+                        Icon::ArrowLeft,
+                        size,
+                        (x, y + (row - size) / 2.0),
+                        color,
+                    );
+                    let step = size + (size * 0.5).round();
+                    x += step;
+                    room -= step;
+                }
+                let (font, title) = fonts.fit(&self.title_element.font, title, room, 0.6);
+                fonts.draw(
+                    pixmap,
+                    &font,
+                    &title,
+                    TextBox {
+                        x,
+                        y,
+                        width: room,
+                        height: row,
+                        align: Align::Left,
+                    },
+                    color,
+                );
             }
-        } else {
-            let (title_font, title) = fonts.fit(&self.title_element.font, title, inner, 0.6);
-            fonts.draw(
-                pixmap,
-                &title_font,
-                &title,
-                TextBox {
-                    x: padding,
-                    y: top,
-                    width: inner,
-                    height: title_box_height,
-                    align: Align::Center,
-                },
-                self.title_element.style.color,
-            );
-        }
-        let mut y = top + title_box_height;
-        if !subtitle.is_empty() {
-            let (font, subtitle) = fonts.fit(&self.small.font, subtitle, inner, 0.8);
-            fonts.draw(
-                pixmap,
-                &font,
-                &subtitle,
-                TextBox {
-                    x: padding,
-                    y,
-                    width: inner,
-                    height: small_height,
-                    align: Align::Center,
-                },
-                self.small.style.color,
-            );
-            y += small_height;
+            y += row;
         }
         if let Some(status) = self.status_line() {
             self.draw_status(pixmap, fonts, status, (padding, y, inner));
@@ -1420,7 +1425,7 @@ impl Panel {
         let gap = icon_size * 0.4;
         let (font, status) = fonts.fit(&self.small.font, status, inner - icon_size - gap, 0.8);
         let text_width = fonts.measure(&font, &status);
-        let left = padding + ((inner - icon_size - gap - text_width) / 2.0).max(0.0);
+        let left = padding;
         draw_icon(
             pixmap,
             Icon::Disc,

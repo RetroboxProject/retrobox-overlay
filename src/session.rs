@@ -122,9 +122,6 @@ impl Session {
 #[derive(Debug, Clone, Default)]
 pub struct GameInfo {
     pub name: String,
-    pub developer: String,
-    /// `19950811T000000`, as ES stores dates.
-    pub release_date: String,
 }
 
 impl GameInfo {
@@ -159,14 +156,7 @@ impl GameInfo {
         };
         Some(Self {
             name: field("name"),
-            developer: field("developer"),
-            release_date: field("releasedate"),
         })
-    }
-
-    /// The year it came out (empty when unknown).
-    pub fn release_year(&self) -> &str {
-        self.release_date.get(..4).unwrap_or_default()
     }
 }
 
@@ -217,6 +207,5 @@ mod tests {
         )
         .unwrap();
         assert_eq!(info.name, "Sonic");
-        assert_eq!(info.release_year(), "1991");
     }
 }

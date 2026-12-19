@@ -325,7 +325,6 @@ fn show_toast(
         theme,
         fonts,
         title: String::new(),
-        subtitle: String::new(),
         emblem: None,
         items: Vec::new(),
         power: Vec::new(),
@@ -412,7 +411,7 @@ fn run(
     let (theme, config, language, translator) = look();
 
     let in_game = session.is_some() || demo;
-    let (info, subtitle) = heading(session.as_ref(), (osk, popup), &translator);
+    let info = heading(session.as_ref(), (osk, popup), &translator);
 
     let (emulator, saves) = emulator_for(session.as_ref().filter(|_| !popup), demo);
     let states = saves
@@ -461,7 +460,6 @@ fn run(
         theme,
         fonts,
         title: info.name,
-        subtitle,
         emblem: emblem(!in_game && !osk && !popup),
         items,
         power,
@@ -778,30 +776,15 @@ fn power_items(translator: &Translator, options: &[power::PowerAction]) -> Vec<M
         .collect()
 }
 
-/// The header: the game's name and the line under it, nothing over the
-/// on-screen keyboard (`shown.0`), the power options' title in their popup
-/// (`shown.1`).
-fn heading(
-    session: Option<&Session>,
-    shown: (bool, bool),
-    translator: &Translator,
-) -> (GameInfo, String) {
+/// The header: the game's name, nothing over the on-screen keyboard
+/// (`shown.0`), the power options' title in their popup (`shown.1`).
+fn heading(session: Option<&Session>, shown: (bool, bool), translator: &Translator) -> GameInfo {
     let (osk, popup) = shown;
     let mut info = game_info(session.filter(|_| !osk && !popup));
     if popup {
         info.name = translator.text("power-title");
     }
-    let subtitle = subtitle_of(&info);
-    (info, subtitle)
-}
-
-/// The line under the game's name: its developer and year.
-fn subtitle_of(info: &GameInfo) -> String {
-    [info.developer.as_str(), info.release_year()]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" · ")
+    info
 }
 
 /// Whether the on-screen keyboard may open (when it is what was asked for):

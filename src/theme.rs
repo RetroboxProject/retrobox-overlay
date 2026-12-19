@@ -122,7 +122,7 @@ mod look {
     /// The panel's background.
     pub const BACKGROUND: Rgba = Rgba(0x1818_21FF);
     pub const TEXT: Rgba = Rgba(0xF4F4_F6FF);
-    /// Secondary text: the subtitle, the help prompts.
+    /// Secondary text: the help prompts, the disc line.
     pub const TEXT_DIM: Rgba = Rgba(0xC9C9_D1FF);
     /// The blue of the selection's border.
     pub const ACCENT: Rgba = Rgba(0x1AD0_F0FF);

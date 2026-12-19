@@ -173,7 +173,6 @@ pub struct Content {
     pub theme: MenuTheme,
     pub fonts: Fonts,
     pub title: String,
-    pub subtitle: String,
     /// What the header shows when there is no title (the system's menu).
     pub emblem: Option<Icon>,
     pub items: Vec<MenuItem>,
@@ -777,7 +776,6 @@ impl State {
             config.density(height),
             &mut self.content.fonts,
             &self.content.title,
-            &self.content.subtitle,
             std::mem::take(&mut self.content.items),
         );
         panel.set_icons(config.icons);

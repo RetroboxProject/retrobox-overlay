@@ -23,9 +23,9 @@ runs only while it is shown.
 
 ### The in-game menu
 
-* **The game at the top:** its name, developer and year (from EmulationStation's scraped
-  information), and a status line with the time played this time, the network, the battery
-  and, if wanted, the time. Its page, manual, controls and achievements are Retrostation's.
+* **The game at the top:** its name, and a status line with the time played this time, the
+  network, the battery and the time (on the main page only; the pages under it have their own
+  title, with a back arrow). Its page, manual, controls and achievements are Retrostation's.
 * **Help prompts** at the bottom of the panel, like the Switch's: a button's glyph and what it
   does (*Select*, *Back*, *Adjust*, *Mute*...). The glyphs are single solid shapes, a disc with
   the letter or symbol cut out, in Nintendo's (default), Xbox's or PlayStation's style: set
