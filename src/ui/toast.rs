@@ -42,6 +42,7 @@ impl ToastCard {
     pub fn new(
         theme: &MenuTheme,
         screen: (u32, u32),
+        density: f32,
         fonts: &mut Fonts,
         toast: &Toast,
     ) -> Option<Self> {
@@ -50,8 +51,8 @@ impl ToastCard {
             height / theme.screen.height as f32
         } else {
             1.0
-        };
-        let base = width.min(height);
+        } * density;
+        let base = width.min(height) * density;
         let mut title = Element::new(&theme.title, scale, base * FONT_SIZE_MEDIUM);
         title.font = title.font.bold();
         let text = Element::new(&theme.text_small, scale, base * FONT_SIZE_SMALL);

@@ -782,6 +782,7 @@ impl State {
         let mut panel = Panel::new(
             &self.content.theme,
             (width, height),
+            config.density(height),
             &mut self.content.fonts,
             &self.content.title,
             &self.content.subtitle,
@@ -789,7 +790,6 @@ impl State {
         );
         panel.set_icons(config.icons);
         panel.set_emblem(self.content.emblem);
-        panel.set_row_scale(config.row_scale);
         if self.popup() {
             self.create_popup(panel);
             return;
@@ -813,9 +813,10 @@ impl State {
         if config.clock.enabled && self.content.small_clock.is_none() {
             let free =
                 width.saturating_sub(self.panel.as_ref().map_or(0, |(panel, _)| panel.width));
+            let density = config.density(height);
             let clock = Clock::new(
                 &self.content.theme.title.font.path,
-                height,
+                (height as f32 * density) as u32,
                 self.content.clock_formats.clone(),
                 self.content.locale,
                 config.clock.color,
@@ -825,7 +826,7 @@ impl State {
                     Side::Left => cosmic_text::Align::Right,
                 },
             );
-            let margin = (height as f32 * CLOCK_MARGIN) as i32;
+            let margin = (height as f32 * density * CLOCK_MARGIN) as i32;
             let (vertical, top, bottom) = match config.clock.position {
                 VerticalPosition::Top => (Anchor::TOP, margin, 0),
                 VerticalPosition::Bottom => (Anchor::BOTTOM, 0, margin),

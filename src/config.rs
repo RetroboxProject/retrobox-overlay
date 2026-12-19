@@ -24,9 +24,10 @@
 //! icons = nintendo       ; whose buttons the help shows: nintendo (or snes) | xbox |
 //!                         ; playstation
 //!
-//! [touch]
-//! row_scale = 1.0         ; taller rows for fingers: 1.5 to 1.66 on small
-//!                         ; touch screens (1 to 2)
+//! [display]
+//! dpi = 0                 ; the screen's pixels per inch, for the size of the
+//!                         ; menu: 237 is the Nintendo Switch's; 0: it follows
+//!                         ; the screen's height
 //!
 //! [system]
 //! standby = true          ; offer to sleep (the power options)
@@ -68,8 +69,12 @@ pub const FILE_NAME: &str = "overlay.ini";
 /// How long the hotkey is held to open the overlay, by default and at most:
 /// shorter would catch the hotkey's own combinations, longer feels broken.
 /// The rows' height, in lines of text (more for fingers).
-const MIN_ROW_SCALE: f32 = 1.0;
-const MAX_ROW_SCALE: f32 = 2.0;
+/// The density the sizes of the menu are designed for: the Nintendo Switch's
+/// screen (237 pixels per inch at 720 pixels of height).
+const REFERENCE_DPI: f32 = 237.0;
+const REFERENCE_HEIGHT: f32 = 720.0;
+const MIN_DPI: f32 = 72.0;
+const MAX_DPI: f32 = 600.0;
 /// The menu's sounds' volume, in percent, by default.
 const SOUND_VOLUME: u8 = 50;
 
@@ -113,8 +118,9 @@ pub struct Config {
     pub clock: ClockConfig,
     pub system: SystemConfig,
     pub osk: OskConfig,
-    /// How much taller than a line of text the menu's rows are (fingers).
-    pub row_scale: f32,
+    /// The screen's pixels per inch (0: the menu's size follows the screen's
+    /// height).
+    pub dpi: f32,
     /// Whose buttons the help prompts show.
     pub glyphs: GlyphSet,
     /// The volume of the menu's sounds, in percent (0: none).
@@ -254,7 +260,7 @@ impl Default for Config {
                 standby: true,
                 performance: true,
             },
-            row_scale: 1.0,
+            dpi: 0.0,
             glyphs: GlyphSet::default(),
             sound_volume: SOUND_VOLUME,
             volume_toast: false,
@@ -270,7 +276,35 @@ fn is_off(value: &str) -> bool {
     )
 }
 
+/// The `[display]` section's `dpi`: 0 when there is none to apply, else
+/// within what a screen can be.
+fn dpi_of(ini: &Ini) -> Option<f32> {
+    let dpi = ini
+        .section(Some("display"))?
+        .get("dpi")?
+        .trim()
+        .parse::<f32>()
+        .ok()?;
+    Some(if dpi > 0.0 {
+        dpi.clamp(MIN_DPI, MAX_DPI)
+    } else {
+        0.0
+    })
+}
+
 impl Config {
+    /// How much the sizes of the menu are scaled on a screen `height` pixels
+    /// tall: they are in millimetres on the reference screen (the Switch's), so
+    /// a denser screen gets more pixels for the same size. With no `dpi` they
+    /// follow the height instead.
+    pub fn density(&self, height: u32) -> f32 {
+        if self.dpi > 0.0 && height > 0 {
+            self.dpi * REFERENCE_HEIGHT / (REFERENCE_DPI * height as f32)
+        } else {
+            1.0
+        }
+    }
+
     /// Read `overlay.ini` from each directory in turn, later ones winning.
     pub fn load<P: AsRef<Path>>(dirs: &[P]) -> Self {
         let mut config = Self::default();
@@ -356,12 +390,8 @@ impl Config {
         {
             self.system.battery_percent = !is_off(percent);
         }
-        if let Some(scale) = ini
-            .section(Some("touch"))
-            .and_then(|section| section.get("row_scale"))
-            .and_then(|v| v.trim().parse::<f32>().ok())
-        {
-            self.row_scale = scale.clamp(MIN_ROW_SCALE, MAX_ROW_SCALE);
+        if let Some(dpi) = dpi_of(ini) {
+            self.dpi = dpi;
         }
         if let Some(icons) = ini
             .section(Some("help"))
@@ -505,6 +535,22 @@ fn set_keys(text: &str, section: &str, keys: &[(&str, &str)]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_density_follows_the_dpi_and_not_the_height() {
+        let mut config = Config::default();
+        // no dpi: the sizes follow the height
+        assert!((config.density(1080) - 1.0).abs() < f32::EPSILON);
+        // the reference screen: nothing changes
+        config.dpi = 237.0;
+        assert!((config.density(720) - 1.0).abs() < 1e-6);
+        // the same physical size on a screen twice as tall in pixels: a
+        // density that halves the proportion to the height
+        assert!((config.density(1440) - 0.5).abs() < 1e-6);
+        // a denser screen at the same resolution: larger
+        config.dpi = 474.0;
+        assert!((config.density(720) - 2.0).abs() < 1e-6);
+    }
+
     use super::*;
 
     const VIEW: OskView = OskView {
@@ -575,7 +621,7 @@ mod tests {
         std::fs::write(
             user.join(FILE_NAME),
             "[overlay]\ndim=2\n[clock]\nposition=top\nsize=small\n\
-             [status]\nbattery_percent=no\n[touch]\nrow_scale=1.66\n\
+             [status]\nbattery_percent=no\n[display]\ndpi=300\n\
              [sounds]\nvolume=150\n[system]\nperformance=off\n[volume]\ntoast=yes\n",
         )
         .unwrap();
@@ -586,7 +632,7 @@ mod tests {
         assert_eq!(config.clock.position, VerticalPosition::Top);
         assert!(!config.clock.big && !config.system.battery_percent && config.system.standby);
         assert!(!config.system.performance);
-        assert!((config.row_scale - 1.66).abs() < f32::EPSILON);
+        assert!((config.dpi - 300.0).abs() < f32::EPSILON);
         assert_eq!(config.sound_volume, 100);
         assert!(config.volume_toast);
         std::fs::remove_dir_all(dir).unwrap();

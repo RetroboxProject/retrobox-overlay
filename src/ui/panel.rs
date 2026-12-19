@@ -17,8 +17,8 @@
 //! header and those scroll when they do not all fit (smoothly when dragged).
 //! A page can take the entries' place: the save states' slots, or a list of
 //! choices (the audio outputs and profiles, the System page).
-//! For touch screens, the rows can be taller than ES's (`row_scale`), the
-//! text staying as it is.
+//! Every size is in proportion to the screen's height, scaled to its density
+//! (`dpi`): a small, dense screen gets a larger menu than a TV.
 
 use cosmic_text::Align;
 use tiny_skia::{FilterQuality, Paint, PathBuilder, Pixmap, PixmapPaint, Rect, Transform};
@@ -413,6 +413,9 @@ impl Element {
 pub struct Panel {
     pub width: u32,
     screen_height: f32,
+    /// The height the sizes are in proportion to: the screen's, scaled to the
+    /// screen's density.
+    unit: f32,
     title: String,
     subtitle: String,
     /// The scrolling entries.
@@ -438,7 +441,6 @@ pub struct Panel {
     /// The status line above the header.
     status_bar: StatusBar,
     /// How much taller than a line of text the main entries are.
-    row_scale: f32,
     /// Whether the main entries show their icons.
     icons: bool,
     /// The help prompts, at the bottom (the last ones fit first), and whose glyphs they have.
@@ -465,6 +467,7 @@ impl Panel {
     pub fn new(
         theme: &MenuTheme,
         screen: (u32, u32),
+        density: f32,
         _fonts: &mut Fonts,
         title: &str,
         subtitle: &str,
@@ -475,18 +478,21 @@ impl Panel {
             height / theme.screen.height as f32
         } else {
             1.0
-        };
-        let base = height;
+        } * density;
+        let base = height * density;
         let mut title_element = Element::new(&theme.title, scale, base * FONT_SIZE_LARGE);
         title_element.font = title_element.font.bold();
         let text = Element::new(&theme.text, scale, base * FONT_SIZE_MEDIUM);
         let small = Element::new(&theme.text_small, scale, base * FONT_SIZE_SMALL);
 
-        let panel_width = (width * WIDTH_OF_WIDTH).max(height * WIDTH_OF_HEIGHT);
+        let panel_width = (width * WIDTH_OF_WIDTH)
+            .max(height * density * WIDTH_OF_HEIGHT)
+            .min(width);
 
         let mut panel = Self {
             width: panel_width.round() as u32,
             screen_height: height,
+            unit: height * density,
             title: title.to_uppercase(),
             subtitle: subtitle.to_owned(),
             items,
@@ -500,7 +506,6 @@ impl Panel {
             item_memory: 0,
             hold: None,
             status_bar: StatusBar::default(),
-            row_scale: 1.0,
             icons: true,
             help: Vec::new(),
             glyphs: GlyphSet::default(),
@@ -771,9 +776,7 @@ impl Panel {
 
     /// The entries' icon size: larger with taller rows.
     fn row_icon(&self) -> f32 {
-        (self.screen_height * ROW_ICON * self.row_scale.sqrt())
-            .round()
-            .max(1.0)
+        (self.unit * ROW_ICON).round().max(1.0)
     }
 
     /// The horizontal span of the sliders' tracks: from after the icon to the
@@ -781,24 +784,24 @@ impl Panel {
     fn track(&self) -> (f32, f32) {
         let start = self.margin()
             + self.padding()
-            + (self.screen_height * SLIDER_ICON).round()
-            + (self.screen_height * SLIDER_GAP).round();
+            + (self.unit * SLIDER_ICON).round()
+            + (self.unit * SLIDER_GAP).round();
         (start, self.width as f32 - self.margin() - self.padding())
     }
 
     /// The space at each side of the entries.
     fn margin(&self) -> f32 {
-        (self.screen_height * SIDE_MARGIN).round()
+        (self.unit * SIDE_MARGIN).round()
     }
 
     /// The space between an entry's edge and what is in it.
     fn padding(&self) -> f32 {
-        (self.screen_height * ROW_PADDING).round()
+        (self.unit * ROW_PADDING).round()
     }
 
     /// The thickness of the selected entry's border.
     fn border(&self) -> f32 {
-        (self.screen_height * BORDER).round().max(2.0)
+        (self.unit * BORDER).round().max(2.0)
     }
 
     /// Change the label of an entry and whether it can be chosen.
@@ -931,15 +934,9 @@ impl Panel {
         height.min(self.screen_height).ceil() as u32
     }
 
-    /// Taller rows, for fingers: 1 is ES's.
-    pub fn set_row_scale(&mut self, scale: f32) {
-        self.row_scale = scale.max(1.0);
-        self.scroll_to_selection();
-    }
-
     /// The height of a main entry, without its separator.
     pub fn row_height(&self) -> f32 {
-        (self.screen_height * ROW_HEIGHT * self.row_scale).round()
+        (self.unit * ROW_HEIGHT).round()
     }
 
     /// The height of a slider's row, without its separator: an entry's.
@@ -962,7 +959,7 @@ impl Panel {
 
     /// The height the help strip takes when it is there.
     fn help_strip(&self) -> f32 {
-        self.line() + (self.screen_height * HELP_HEIGHT).round()
+        self.line() + (self.unit * HELP_HEIGHT).round()
     }
 
     /// The height of what is pinned at the bottom: the sliders, each with a
@@ -1131,7 +1128,7 @@ impl Panel {
 
     /// The thickness of the separators.
     fn line(&self) -> f32 {
-        (self.screen_height / 540.0).max(1.0).round()
+        (self.unit / 540.0).max(1.0).round()
     }
 
     /// The header's two lines: the game and "developer · year", or on a
@@ -1163,7 +1160,7 @@ impl Panel {
         if self.status_bar.is_empty() {
             0.0
         } else {
-            StatusLine::of_small(&self.small).height() + StatusLine::margin(self.screen_height)
+            StatusLine::of_small(&self.small).height() + StatusLine::margin(self.unit)
         }
     }
 
@@ -1173,7 +1170,7 @@ impl Panel {
 
     /// The header without the status line.
     fn title_height(&self) -> f32 {
-        let h = self.screen_height;
+        let h = self.unit;
         match self.header_lines() {
             0 => self.title_element.letter_height + h * TITLE_VERT_PADDING,
             lines => {
@@ -1302,7 +1299,7 @@ impl Panel {
         let title_box_height = if lines == 0 {
             header
         } else {
-            header - small_height * lines as f32 - self.screen_height * SUBTITLE_VERT_PADDING
+            header - small_height * lines as f32 - self.unit * SUBTITLE_VERT_PADDING
         };
         if title.is_empty() {
             if let Some(emblem) = self.emblem {
@@ -1537,7 +1534,7 @@ impl Panel {
 
     /// The space between an entry's icon and its text.
     fn icon_gap(&self) -> f32 {
-        (self.screen_height * ICON_TEXT_GAP).round()
+        (self.unit * ICON_TEXT_GAP).round()
     }
 
     /// A page of choices: a check mark (in the icons' column) on the current
@@ -1646,7 +1643,7 @@ impl Panel {
                 MenuAction::Slider(SliderKind::Volume) => Icon::volume(value),
                 _ => Icon::Sun,
             };
-            let size = (self.screen_height * SLIDER_ICON).round();
+            let size = (self.unit * SLIDER_ICON).round();
             draw_icon(
                 pixmap,
                 icon,
@@ -1676,10 +1673,10 @@ impl Panel {
         }
         self.separator(pixmap, y);
         let top = y + self.line();
-        let height = (self.screen_height * HELP_HEIGHT).round();
-        let glyph = (self.screen_height * HELP_GLYPH).round();
-        let gap = (self.screen_height * HELP_GAP).round();
-        let space = (self.screen_height * HELP_SPACE).round();
+        let height = (self.unit * HELP_HEIGHT).round();
+        let glyph = (self.unit * HELP_GLYPH).round();
+        let gap = (self.unit * HELP_GAP).round();
+        let space = (self.unit * HELP_SPACE).round();
         let font = &self.small.font;
         let labels: Vec<String> = self.help.iter().map(|p| sentence_case(&p.label)).collect();
         let widths: Vec<f32> = labels
@@ -1737,8 +1734,8 @@ impl Panel {
         let (color, accent) = colors;
         let (start, end) = self.track();
         let middle = y + height / 2.0;
-        let thickness = (self.screen_height * TRACK_THICKNESS).max(3.0).round();
-        let knob = (self.screen_height * KNOB_RADIUS).max(6.0);
+        let thickness = (self.unit * TRACK_THICKNESS).max(3.0).round();
+        let knob = (self.unit * KNOB_RADIUS).max(6.0);
         let filled = start + (end - start) * value.clamp(0.0, 1.0);
         fill(
             pixmap,
