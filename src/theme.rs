@@ -1,5 +1,5 @@
-//! The look of the overlay's screens: Retrobox's own (dark, with a blue accent and Nunito
-//! Sans), the same whatever theme EmulationStation uses. From EmulationStation it takes only
+//! The look of the overlay's screens: Retrobox's own (dark, with a blue accent and
+//! Nunito), the same whatever theme EmulationStation uses. From EmulationStation it takes only
 //! its settings (`es_settings.cfg`): the language, the 12-hour clock and the buttons' layout.
 
 use std::path::{Path, PathBuf};
@@ -131,13 +131,13 @@ mod look {
     pub const SEPARATOR: Rgba = Rgba(0x2E2E_3AFF);
 }
 
-/// The font of Retrobox's screens, retrobox-core's Nunito Sans (a static Regular, with its
+/// The font of Retrobox's screens, retrobox-core's Nunito (a static Regular, with its
 /// `-Bold` next to it): through the layered `share/` (so `~/.config/retrobox/fonts/` or
 /// `/etc/retrobox/fonts/` can replace it), else at the fixed paths the packages and
 /// `install.sh` link it at. Empty when there is none: the fallbacks of [`Fonts`](crate::ui::text::Fonts)
 /// take over.
 pub fn retrobox_font() -> PathBuf {
-    const FILE: &str = "NunitoSans-Regular.ttf";
+    const FILE: &str = "Nunito-Regular.ttf";
     const FIXED: [&str; 2] = [
         "/usr/share/retrobox/fonts",
         "/usr/local/share/retrobox/fonts",
@@ -228,7 +228,7 @@ impl MenuTheme {
         theme.with_retrobox_look()
     }
 
-    /// The same theme in Retrobox's look: dark, with a blue accent and Nunito Sans.
+    /// The same theme in Retrobox's look: dark, with a blue accent and Nunito.
     #[must_use]
     pub fn with_retrobox_look(mut self) -> Self {
         let font = FontSpec {

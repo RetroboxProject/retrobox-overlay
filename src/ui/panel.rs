@@ -169,7 +169,7 @@ const ICON_SCALE: f32 = 1.35;
 const STATUS_SCALE: f32 = 1.25;
 /// The AM/PM marker, next to the time.
 const MERIDIEM_SCALE: f32 = 0.7;
-/// Half the height of the digits, relative to the font's size (Nunito Sans's
+/// Half the height of the digits, relative to the font's size (Nunito's
 /// capitals and digits are 0.705 em tall).
 const HALF_DIGIT: f32 = 0.355;
 /// A slot's margin above and below its preview, part of its row's height.

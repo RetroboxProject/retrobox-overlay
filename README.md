@@ -49,11 +49,11 @@ runs only while it is shown.
   of the screen (on the menu's side, in its colours) suggests a break, with a sound, and goes
   away on its own a few seconds later. `[break]` in `overlay.ini` sets when, or turns it off.
   Other programs can show toasts too (see [Toasts](#toasts)).
-* **A look of its own:** dark (`#181821`) with a blue selection, in Nunito Sans (retrobox-core's
+* **A look of its own:** dark (`#181821`) with a blue selection, in Nunito (retrobox-core's
   `share/fonts`; Noto Sans, DejaVu or Liberation when it is not installed), scaled to the
   screen. No theme is involved: from EmulationStation it only takes its settings
   (`es_settings.cfg`): the language, the 12-hour clock and the buttons' layout. A
-  `NunitoSans-Regular.ttf` (and `-Bold`) in
+  `Nunito-Regular.ttf` (and `-Bold`) in
   `~/.config/retrobox/fonts/` or `/etc/retrobox/fonts/` replaces the font.
 * **Either side of the screen** (`side = left` in `overlay.ini`) and the menu's size by the screen's density (`dpi`).
 

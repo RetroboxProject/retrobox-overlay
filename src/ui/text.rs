@@ -129,15 +129,15 @@ pub struct Fonts {
     bold_families: HashSet<String>,
 }
 
-/// The bold face next to a font file: `Name-Bold.ttf` for
-/// `Name-Regular.ttf` (or `Name.ttf`), if there is one.
-/// The fallback fonts, Retrobox's own (Nunito Sans) first.
+/// The fallback fonts, Retrobox's own (Nunito) first.
 fn fallback_fonts() -> Vec<PathBuf> {
     std::iter::once(crate::theme::retrobox_font())
         .chain(FALLBACK_FONTS.iter().map(PathBuf::from))
         .collect()
 }
 
+/// The bold face next to a font file: `Name-Bold.ttf` for
+/// `Name-Regular.ttf` (or `Name.ttf`), if there is one.
 fn bold_sibling(path: &Path) -> Option<PathBuf> {
     let stem = path.file_stem()?.to_str()?;
     let extension = path.extension()?.to_str()?;
