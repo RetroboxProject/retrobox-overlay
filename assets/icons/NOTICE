@@ -22,8 +22,9 @@ hole; coffee with its handle lower and its steam longer and wavy; settings
 redrawn: a filled gear with eight thin teeth of straight lines and a wide
 round hole.
 
-The battery is not an icon file: it is drawn (src/ui/battery.rs, the same as
-retrobox-greeter's), its level filling it continuously.
+battery-empty, battery-25, battery-50, battery-75, battery-full and
+battery-charging: added by Retrobox's author, each a single shape on a 16x16
+grid. retrobox-overlay and retrobox-greeter have the same ones.
 
 Made for the overlay, in the same manner: system (the System page's entry),
 the gear of settings without its top tooth and with a wider hole, its ring
