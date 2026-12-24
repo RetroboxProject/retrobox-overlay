@@ -5,8 +5,8 @@ Each glyph is ONE path on a 24x24 grid: a solid disc with the letter or symbol c
 (fill-rule evenodd, so counters such as the inside of a B or the ring of a circle are solid
 again). No strokes, masks or clips: the overlay tints the shape with the text colour.
 
-Needs fontTools and the Nunito Sans Bold font the overlay ships (retrobox-core's
-share/fonts). Usage: gen_glyphs.py NunitoSans-Bold.ttf
+Needs fontTools, skia-pathops and Nunito Bold, the font of the overlay (retrobox-core's
+share/fonts). Usage: gen_glyphs.py Nunito-Bold.ttf
 """
 
 import math
@@ -17,6 +17,7 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.removeOverlaps import removeOverlaps
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "glyphs"
 CAP = 10.5  # height of a letter on the 24 grid
@@ -111,6 +112,8 @@ def write(folder, name, path):
 
 def main():
     font = TTFont(sys.argv[1])
+    # the strokes of a letter overlap, and evenodd would fill where they cross
+    removeOverlaps(font, [font.getBestCmap()[ord(char)] for char in "ABXY"])
     faces = ("south", "east", "west", "north")
     # letters by position: Nintendo (and the SNES) B A Y X, Xbox A B X Y
     for folder, letters in (("nintendo", "BAYX"), ("xbox", "ABXY")):
