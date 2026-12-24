@@ -109,7 +109,8 @@ build_tarball() {
   install -m 644 "${SRC}/README.md" "${SRC}/LICENSE" "${root}/"
   install -d "${root}/share/licenses/icons"
   install -m 644 "${SRC}/assets/icons/NOTICE" "${SRC}/assets/icons/LICENSE-remixicon" \
-    "${SRC}/assets/icons/LICENSE-lucide" "${root}/share/licenses/icons/"
+    "${SRC}/assets/icons/LICENSE-lucide" "${SRC}/assets/icons/LICENSE-emulationstation" \
+    "${root}/share/licenses/icons/"
   tar -C "${stage}" --owner=0 --group=0 --numeric-owner --sort=name \
     -czf "${OUTDIR}/retrobox-overlay-${version}-${arch}.tar.gz" overlay
   rm -rf "${stage}"

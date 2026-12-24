@@ -116,6 +116,7 @@ assets = [
     ["assets/icons/NOTICE", "usr/share/doc/retrobox-overlay/icons/", "644"],
     ["assets/icons/LICENSE-remixicon", "usr/share/doc/retrobox-overlay/icons/", "644"],
     ["assets/icons/LICENSE-lucide", "usr/share/doc/retrobox-overlay/icons/", "644"],
+    ["assets/icons/LICENSE-emulationstation", "usr/share/doc/retrobox-overlay/icons/", "644"],
 ]
 
 [package.metadata.generate-rpm]
@@ -144,6 +145,7 @@ assets = [
     { source = "assets/icons/NOTICE", dest = "/usr/share/licenses/retrobox-overlay/icons/NOTICE", mode = "644", doc = true },
     { source = "assets/icons/LICENSE-remixicon", dest = "/usr/share/licenses/retrobox-overlay/icons/LICENSE-remixicon", mode = "644", doc = true },
     { source = "assets/icons/LICENSE-lucide", dest = "/usr/share/licenses/retrobox-overlay/icons/LICENSE-lucide", mode = "644", doc = true },
+    { source = "assets/icons/LICENSE-emulationstation", dest = "/usr/share/licenses/retrobox-overlay/icons/LICENSE-emulationstation", mode = "644", doc = true },
 ]
 
 [package.metadata.generate-rpm.requires]
