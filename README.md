@@ -349,9 +349,11 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
   on, else X11's primary output, KDE's (`kscreen-doctor`) or the one the overlay shows on.
 * **Volume:** `wpctl` or `pactl`; changes elsewhere are followed through `pw-dump --monitor`
   or `pactl subscribe`, never polled.
-* **Status line:** read from sysfs every second; a controller's battery is left out (an
-  Ethernet cable wins over Wi-Fi; several batteries add up). The battery's icon goes by
-  quarters, red at 15 % or less, with one of its own while charging (`src/ui/battery.rs`). `src/system/status.rs` and
+* **Status line:** read as Retrostation reads its own. The network is NetworkManager's primary
+  connection (a cable, or the Wi-Fi with its signal), else what the default route goes out by;
+  without a connection there is no icon. The battery comes from sysfs (several add up, a
+  controller's is left out); its icon goes by steps, red at 20 % or less, green when it is full
+  and plugged in, with one of its own on the charger. `src/system/status.rs` and
   `src/ui/battery.rs` are the same files in
   [retrobox-greeter](https://github.com/RetroboxProject/retrobox-greeter), whose screens use the
   same status line at the same place, with the sizes of `src/ui/panel.rs`: change both.

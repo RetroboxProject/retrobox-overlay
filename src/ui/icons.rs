@@ -198,11 +198,10 @@ impl Icon {
         match network {
             Network::Wired => Self::EthernetPort,
             Network::Wifi(None) => Self::Wifi,
-            Network::Wifi(Some(signal)) if signal >= 0.66 => Self::Wifi,
-            Network::Wifi(Some(signal)) if signal >= 0.4 => Self::WifiHigh,
-            Network::Wifi(Some(signal)) if signal >= 0.15 => Self::WifiLow,
+            Network::Wifi(Some(signal)) if signal >= 66 => Self::Wifi,
+            Network::Wifi(Some(signal)) if signal >= 40 => Self::WifiHigh,
+            Network::Wifi(Some(signal)) if signal >= 15 => Self::WifiLow,
             Network::Wifi(Some(_)) => Self::WifiZero,
-            Network::Offline => Self::WifiOff,
         }
     }
 
