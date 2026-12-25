@@ -56,14 +56,10 @@ pub enum Icon {
     Moon,
     Coffee,
     Settings,
-    Camera,
     LogOut,
     Disc,
-    BookOpen,
     Info,
-    Keyboard,
     Timer,
-    Trophy,
     Check,
     Sun,
     VolumeX,
@@ -96,7 +92,7 @@ pub enum Icon {
 
 impl Icon {
     /// Every icon (for `named`).
-    pub const ALL: [Self; 45] = [
+    pub const ALL: [Self; 41] = [
         Self::Play,
         Self::Save,
         Self::History,
@@ -108,14 +104,10 @@ impl Icon {
         Self::Moon,
         Self::Coffee,
         Self::Settings,
-        Self::Camera,
         Self::LogOut,
         Self::Disc,
-        Self::BookOpen,
         Self::Info,
-        Self::Keyboard,
         Self::Timer,
-        Self::Trophy,
         Self::Check,
         Self::Sun,
         Self::VolumeX,
@@ -144,7 +136,7 @@ impl Icon {
         Self::Switch,
     ];
 
-    /// The icon of `name`, its file's (`trophy`, `history-line`,
+    /// The icon of `name`, its file's (`coffee`, `history-line`,
     /// `signal-wifi-off-line`...), with or without a Remix Icon's `-line`:
     /// what other programs ask for (see `retrobox-overlay --toast`).
     pub fn named(name: &str) -> Option<Self> {
@@ -182,7 +174,6 @@ impl Icon {
             MenuAction::Emulator(EmuAction::PrevDisc) => Self::SkipBack,
             MenuAction::Emulator(EmuAction::Reset) => Self::RotateCcw,
             MenuAction::Emulator(EmuAction::Menu) | MenuAction::Power => Self::Settings,
-            MenuAction::Emulator(EmuAction::Screenshot) => Self::Camera,
             MenuAction::Quit { .. } => Self::LogOut,
             MenuAction::PowerOption(action) => Self::of_power(action),
             MenuAction::Slider(SliderKind::Brightness) => Self::Sun,
@@ -230,14 +221,10 @@ impl Icon {
             Self::Moon => icon!("moon-line"),
             Self::Coffee => icon!("coffee"),
             Self::Settings => icon!("settings"),
-            Self::Camera => icon!("camera-line"),
             Self::LogOut => icon!("logout-box-r-line"),
             Self::Disc => icon!("disc-3"),
-            Self::BookOpen => icon!("book-open"),
             Self::Info => icon!("information-line"),
-            Self::Keyboard => icon!("keyboard"),
             Self::Timer => icon!("timer-line"),
-            Self::Trophy => icon!("trophy"),
             Self::Check => icon!("check-line"),
             Self::Sun => icon!("sun"),
             Self::VolumeX => icon!("volume-mute-line"),
@@ -324,7 +311,7 @@ mod tests {
 
     #[test]
     fn icons_go_by_their_sets_names() {
-        assert_eq!(Icon::named("trophy"), Some(Icon::Trophy));
+        assert_eq!(Icon::named("coffee"), Some(Icon::Coffee));
         assert_eq!(Icon::named("history-line"), Some(Icon::History));
         assert_eq!(Icon::named("history"), Some(Icon::History));
         assert_eq!(Icon::named("coffee"), Some(Icon::Coffee));

@@ -7,8 +7,7 @@
 //! margins) and [`Sub`]s (a surface inside a piece), whatever shows them:
 //!
 //! * on Wayland a piece is a layer surface in the overlay layer, a sub a
-//!   subsurface; the compositor fades them (`wp_alpha_modifier`) and may
-//!   crop and scale the manual's page (`wp_viewporter`). A newer piece is
+//!   subsurface; the compositor fades them (`wp_alpha_modifier`). A newer piece is
 //!   drawn above the older ones, as compositors stack a layer's surfaces;
 //!   sway before 1.10 stacks them the other way round, so there each new
 //!   piece moves the older ones under it (see [`Stack`]);
@@ -126,7 +125,7 @@ pub(super) struct Wl {
     pub layer_shell: LayerShell,
     pub shm: Shm,
     pub alpha: Option<WpAlphaModifierV1>,
-    /// The compositor's scaling, whatever the manual's setting (the dim).
+    /// The compositor's scaling (the dim).
     pub scaler: Option<WpViewporter>,
     pub single_pixel: Option<WpSinglePixelBufferManagerV1>,
     pub pool: SlotPool,

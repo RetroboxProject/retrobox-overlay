@@ -8,7 +8,6 @@ menu-next-disc = Volgende schijf
 menu-prev-disc = Vorige schijf
 menu-reset = Herstarten
 menu-emulator-menu = Emulatormenu
-menu-screenshot = Schermafbeelding
 menu-quit = Spel afsluiten
 menu-save-quit = Opslaan en afsluiten
 # the power button and its page (sleep in games; restart and turn off

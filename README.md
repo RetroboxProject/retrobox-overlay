@@ -25,7 +25,7 @@ runs only while it is shown.
 
 * **The game at the top:** its name, and a status line with the time played this time, the
   network, the battery and the time (on the main page only; the pages under it have their own
-  title, with a back arrow). Its page, manual, controls and achievements are Retrostation's.
+  title, with a back arrow).
 * **Help prompts** at the bottom of the panel, like the Switch's: a button's glyph and what it
   does (*Select*, *Back*, *Adjust*, *Mute*...). The glyphs are single solid shapes, a disc with
   the letter or symbol cut out, in Nintendo's (default), Xbox's or PlayStation's style: set
@@ -57,9 +57,7 @@ runs only while it is shown.
   `~/.config/retrobox/fonts/` or `/etc/retrobox/fonts/` replaces the font.
 * **Either side of the screen** (`side = left` in `overlay.ini`) and the menu's size by the screen's density (`dpi`).
 
-| Menu on the left (Sonic the Hedgehog) | A button explaining itself (Ocarina of Time) |
-|---|---|
-| ![The menu on the left side](docs/screenshots/menu-left.webp) | ![The screenshot button's bubble](docs/screenshots/button-hint.webp) |
+![The menu on the left side, over Sonic the Hedgehog](docs/screenshots/menu-left.webp)
 
 The game keeps running underneath: like Steam's overlay, the menu does not pause it (most
 console games have a pause of their own, and the emulator's menu pauses the rest).
@@ -174,7 +172,7 @@ retrobox-overlay --toast --title TEXT [--text TEXT] [--icon NAME]
 
 `--icon` is the name of one of the overlay's icons, its file's in
 [`assets/icons`](assets/icons) (Remix Icon's or Lucide's), with or without a Remix Icon's `-line`
-(`trophy`, `coffee`, `information`, `gamepad-2`...); the texts are shown as given (the caller
+(`coffee`, `information`, `gamepad-2`...); the texts are shown as given (the caller
 translates them). Toasts never overlap:
 one asked for while another shows waits for it to go (a lock in the runtime directory). None
 shows while the overlay is open: opening it takes the one on screen away first (the volume's

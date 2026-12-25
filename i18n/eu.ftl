@@ -8,7 +8,6 @@ menu-next-disc = Hurrengo diskoa
 menu-prev-disc = Aurreko diskoa
 menu-reset = Berrabiarazi
 menu-emulator-menu = Emuladorearen menua
-menu-screenshot = Pantaila-argazkia
 menu-quit = Irten jokotik
 menu-save-quit = Gorde eta irten
 # the power button and its page (sleep in games; restart and turn off

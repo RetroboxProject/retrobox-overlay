@@ -106,7 +106,7 @@ impl Session {
     /// The game the menu is about: this one, unless EmulationStation is in
     /// front of it (Home mode). The game is on standby then, and the menu is
     /// the system's, as with no game: nothing of the game (save states,
-    /// discs, reset, its pages) is offered over a frontend that has none of it.
+    /// discs, reset) is offered over a frontend that has none of it.
     pub fn in_front(self, runtime_dir: &Path) -> Option<Self> {
         (!retrobox_input::home::es_in_front(runtime_dir)).then_some(self)
     }
@@ -118,15 +118,14 @@ impl Session {
 }
 
 /// The scraped information of the game (EmulationStation's `game.xml`):
-/// the menu's title and the line under it. Empty when it is not known.
+/// the menu's title. Empty when it is not known.
 #[derive(Debug, Clone, Default)]
 pub struct GameInfo {
     pub name: String,
 }
 
 impl GameInfo {
-    /// Read game.xml; falls back to the ROM's file name. Relative paths are
-    /// the ROM's folder's (ES writes full ones, a gamelist may not).
+    /// Read game.xml; falls back to the ROM's file name.
     pub fn load(path: &Path, rom: &str) -> Self {
         let rom = Path::new(rom);
         let mut info = fs::read_to_string(path)

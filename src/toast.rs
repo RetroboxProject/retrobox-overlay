@@ -10,7 +10,7 @@
 //! ```
 //!
 //! The icon is one of the overlay's, by name (its file's in assets/icons),
-//! with or without a Remix Icon's `-line` (`trophy`, `coffee`,
+//! with or without a Remix Icon's `-line` (`coffee`,
 //! `signal-wifi-off`...); the sound one of the menu's (`select`, the
 //! default, `back`, `scroll`) or `none`. The texts are shown as given: the
 //! caller translates them. A preset is a toast the overlay writes itself:
@@ -225,11 +225,11 @@ mod tests {
         assert!(Request::parse(&args(&["party"])).is_err());
         let given = Request::parse(&args(&[
             "--title",
-            "Achievement",
+            "Break",
             "--text",
-            "First blood",
+            "Two hours",
             "--icon",
-            "trophy",
+            "coffee",
             "--sound",
             "none",
             "--seconds",
@@ -239,9 +239,9 @@ mod tests {
         assert_eq!(
             given,
             Request::Given(Toast {
-                icon: Icon::Trophy,
-                title: "Achievement".to_owned(),
-                text: "First blood".to_owned(),
+                icon: Icon::Coffee,
+                title: "Break".to_owned(),
+                text: "Two hours".to_owned(),
                 sound: None,
                 shown: Duration::from_secs(MAX_SECONDS),
                 level: None,

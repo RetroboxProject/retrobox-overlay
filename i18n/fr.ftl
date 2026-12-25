@@ -8,7 +8,6 @@ menu-next-disc = Disque suivant
 menu-prev-disc = Disque précédent
 menu-reset = Réinitialiser
 menu-emulator-menu = Menu de l'émulateur
-menu-screenshot = Capture d'écran
 menu-quit = Quitter le jeu
 menu-save-quit = Sauvegarder et quitter
 # the power button and its page (sleep in games; restart and turn off

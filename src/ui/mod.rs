@@ -32,7 +32,7 @@ pub fn to_argb8888(pixmap: &tiny_skia::Pixmap, canvas: &mut [u8]) {
 /// tiny-skia's `draw_pixmap` does without a transform, in a plain loop
 /// instead of its general pipeline, which samples every pixel as if it
 /// could be scaled. Several times cheaper, and it adds up at every frame:
-/// the icons, the controls' keyboard, the game's page while it scrolls.
+/// the icons, the glyphs, the pictures of the save states.
 pub fn blit(pixmap: &mut tiny_skia::Pixmap, image: &tiny_skia::Pixmap, at: (i32, i32)) {
     let (width, height) = (i64::from(pixmap.width()), i64::from(pixmap.height()));
     let (image_width, image_height) = (i64::from(image.width()), i64::from(image.height()));

@@ -40,7 +40,7 @@ use nix::sys::signal::{SigSet, Signal};
 
 use crate::app::{Content, Outcome, PowerOptions};
 use crate::config::Config;
-use crate::emulator::{EmuAction, Emulator, Request};
+use crate::emulator::{Emulator, Request};
 use crate::i18n::Translator;
 use crate::input::Pad;
 use crate::playtime::PlayClock;
@@ -90,7 +90,7 @@ directory) when no daemon runs; started again while open, it closes it.
   --toast        a notice at the top of the screen, on the menu's side, for
                  a few seconds (6, or --seconds), over whatever runs and
                  without taking its input; one waits for the one before it.
-                 --icon: the name of one of the overlay's icons (trophy, coffee,
+                 --icon: the name of one of the overlay's icons (coffee,
                  information...); the texts are shown as given. --toast break:
                  the break reminder (retrobox-inputd shows it after a while
                  playing: [break] in overlay.ini)
@@ -850,7 +850,6 @@ fn menu_items(translator: &Translator, emulator: &Emulator) -> Vec<MenuItem> {
             .actions()
             .iter()
             .copied()
-            .filter(|action| *action != EmuAction::Screenshot)
             .map(|action| item(action.label_key(), MenuAction::Emulator(action))),
     );
     items

@@ -23,7 +23,7 @@ use std::time::Duration;
 use crate::session::{ControlInfo, Session};
 
 /// After the overlay closed, for the compositor to give the keyboard focus
-/// back to the game and repaint it (screenshots).
+/// back to the game and repaint it.
 const FOCUS_RETURN: Duration = Duration::from_millis(150);
 /// How long an answer may take (a chord is pressed in well under that).
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
@@ -41,12 +41,11 @@ pub enum EmuAction {
     PrevDisc,
     Reset,
     Menu,
-    Screenshot,
 }
 
 impl EmuAction {
     /// In menu order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 7] = [
         Self::SaveState,
         Self::LoadState,
         Self::DiscTray,
@@ -54,7 +53,6 @@ impl EmuAction {
         Self::PrevDisc,
         Self::Reset,
         Self::Menu,
-        Self::Screenshot,
     ];
 
     /// The key of the entry's label in the translations.
@@ -67,7 +65,6 @@ impl EmuAction {
             Self::PrevDisc => "menu-prev-disc",
             Self::Reset => "menu-reset",
             Self::Menu => "menu-emulator-menu",
-            Self::Screenshot => "menu-screenshot",
         }
     }
 
@@ -86,7 +83,6 @@ impl EmuAction {
             Self::PrevDisc => "disk_prev",
             Self::Reset => "reset",
             Self::Menu => "menu",
-            Self::Screenshot => "screenshot",
         }
     }
 }
@@ -431,8 +427,7 @@ mod tests {
                 EmuAction::DiscTray,
                 EmuAction::NextDisc,
                 EmuAction::PrevDisc,
-                EmuAction::Reset,
-                EmuAction::Screenshot
+                EmuAction::Reset
             ]
         );
         assert!(emulator.has_slots());
