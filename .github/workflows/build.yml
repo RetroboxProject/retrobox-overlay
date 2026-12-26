@@ -1,6 +1,6 @@
 name: build
 
-# Builds and tests retrobox-overlay (.deb and .rpm, amd64 and arm64).
+# Builds and tests retrobox-overlay (.deb, .rpm and AppImage, amd64 and arm64).
 # A push to main publishes the rolling "continuous" pre-release, versioned
 # X.Y.Z.<UTC timestamp> (above the last release, below the next one), so it
 # installs over the previous build. Real releases are manual: run this
@@ -71,7 +71,7 @@ jobs:
   package:
     needs: version
     # Built in Debian 12 so the binary needs no newer glibc than Debian 12 /
-    # Ubuntu 24.04 / current Fedora have; the .rpm packs the same binary.
+    # Ubuntu 24.04 / current Fedora have; the .rpm and the AppImage pack the same binary.
     strategy:
       fail-fast: false
       matrix:
@@ -83,14 +83,14 @@ jobs:
     steps:
       - run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git build-essential pkg-config libxkbcommon-dev
+          apt-get install -y --no-install-recommends ca-certificates curl file git build-essential pkg-config libxkbcommon-dev
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@v2
         with: { tool: "cargo-deb,cargo-generate-rpm" }
       # The packaging lives in scripts/package.sh, so it can be run by hand too.
       # An empty version (pull request) keeps the version of Cargo.toml.
-      - name: Build the .deb and the .rpm
+      - name: Build the packages
         env:
           VERSION_INPUT: ${{ needs.version.outputs.version }}
         run: bash scripts/package.sh --version "${VERSION_INPUT}" --outdir dist
@@ -116,6 +116,29 @@ jobs:
           retrobox-overlay --version
           retrobox-overlay --help >/dev/null
 
+  # An AppImage for the distributions without packages, unpacked as retrobox-core has it
+  smoke-appimage:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, machine: x86_64, runner: ubuntu-24.04 }
+          - { arch: arm64, machine: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: "packages-${{ matrix.arch }}", path: dist }
+      - run: |
+          apt-get update && apt-get install -y libxkbcommon0
+          chmod +x dist/*.AppImage
+          dist/retrobox-overlay-${{ matrix.machine }}.AppImage --appimage-extract >/dev/null
+          test -f squashfs-root/component.ini
+          test -f squashfs-root/share/retrobox-inputd.service
+          squashfs-root/bin/retrobox-overlay --version
+          squashfs-root/bin/retrobox-inputd --help >/dev/null
+
   smoke-rpm:
     needs: package
     runs-on: ubuntu-24.04
@@ -135,7 +158,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push' || inputs.version != ''
-    needs: [version, check, package, smoke-deb, smoke-rpm]
+    needs: [version, check, package, smoke-deb, smoke-rpm, smoke-appimage]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -261,9 +261,9 @@ service to run with EmulationStation (`retrobox-inputd`, through its systemd use
 packaged) and its page of the settings window
 ([`share/settings/overlay.yaml`](share/settings/overlay.yaml), translated in
 [`share/settings/i18n/`](share/settings/i18n)). The packages install it in
-`/usr/share/retrobox/components/overlay/`. retrobox-core builds it as a folder instead, for its
-tarball of all of Retrobox, and so can a checkout of it:
-`scripts/package.sh --outdir ../retrobox-core/components component`.
+`/usr/share/retrobox/components/overlay/`. The AppImage has the same at its root, with the unit
+of the daemon: `retrobox --install-component` unpacks it in the `components/` of retrobox-core, which
+is what its `install.sh` does in the distributions without packages.
 
 EmulationStation's resources (the on-screen keyboard's button icons) are found in
 `$RETROBOX_FRONTEND_DIR`, else the `emulationstation` component's folder, else the
@@ -401,14 +401,14 @@ A Cargo workspace: the overlay (this package, `src/`), the input daemon
 ```bash
 cargo build --release          # target/release/retrobox-overlay and retrobox-inputd
 cargo test && cargo clippy     # what CI checks (clippy pedantic, warnings are errors)
-scripts/package.sh             # .deb and .rpm in dist/
-scripts/package.sh component   # dist/overlay/, for the components/ of retrobox-core
+scripts/package.sh             # .deb, .rpm and AppImage in dist/
+scripts/package.sh appimage    # only retrobox-overlay-<x86_64|aarch64>.AppImage
 ```
 
 `scripts/package.sh` fills in `component.ini`'s version and architecture
 (`target/component.ini`, which the packages install) before building; the `.deb` needs
-`cargo-deb`, the `.rpm` `cargo-generate-rpm`. It needs `libxkbcommon` (with its development
-files to build). GitHub Actions build both for amd64 and arm64 on every `v*` tag and
+`cargo-deb`, the `.rpm` `cargo-generate-rpm` and the AppImage `file` and `curl`. It needs `libxkbcommon` (with its development
+files to build). GitHub Actions build the three for amd64 and arm64 on every `v*` tag and
 publish them with a `SHA256SUMS` file.
 
 To try it by hand: `RUST_LOG=debug retrobox-overlay --demo` shows the menu without a game, from

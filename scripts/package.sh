@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Build the retrobox-overlay .deb and/or .rpm, or its component folder, for the
-# architecture of this machine.
+# Build the retrobox-overlay .deb, .rpm and/or AppImage, for the architecture of
+# this machine.
 #
-#   scripts/package.sh [--version VERSION] [--outdir DIR] [deb|rpm|all|component]
+#   scripts/package.sh [--version VERSION] [--outdir DIR] [deb|rpm|appimage|all]
 #
 # Needs: cargo (Rust >= rust-version in Cargo.toml), cargo-deb for the .deb,
-# cargo-generate-rpm for the .rpm, and the libxkbcommon development files.
-# The package metadata (dependencies, assets) lives in Cargo.toml. The
-# component is DIR/overlay/, with component.ini, bin/ and share/: what goes in
-# the components/ folder of retrobox-core (see its components/README.md), in the
-# tarball it makes of all of Retrobox or in a checkout.
+# cargo-generate-rpm for the .rpm, curl and file for the AppImage, and the
+# libxkbcommon development files. The package metadata (dependencies, assets)
+# lives in Cargo.toml. The AppImage, retrobox-overlay-<x86_64|aarch64>.AppImage,
+# is for the distributions without packages. It runs by itself, and it is a
+# component of retrobox-core too, with the unit of the input daemon in it:
+# `retrobox --install-component` (which install.sh of retrobox-core uses)
+# unpacks it in components/overlay.
 #
 # --version  vMAJOR.MINOR[.PATCH] or MAJOR.MINOR[.PATCH]; a missing patch is 0.
 #            A fourth numeric component (MAJOR.MINOR.PATCH.STAMP, used by the
@@ -19,7 +21,7 @@
 #            the build and restored afterwards. Empty or absent: keep the
 #            Cargo.toml version.
 # --outdir   Where the packages go (default: dist/ in the repository).
-# deb|rpm|all|component  What to build (default: all, the two packages).
+# deb|rpm|appimage|all  What to build (default: all of them).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
@@ -30,6 +32,8 @@ OUTDIR="${SRC}/dist"
 FORMAT="all"
 BACKUP_DIR=""
 STAMP=""
+APPIMAGETOOL="https://github.com/AppImage/appimagetool/releases/download/1.9.1"
+APPIMAGE_RUNTIME="https://github.com/AppImage/type2-runtime/releases/download/20251108"
 
 die() {
   echo "package.sh: $*" >&2
@@ -37,7 +41,7 @@ die() {
 }
 
 usage() {
-  sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 # Print the version as MAJOR.MINOR.PATCH[-pre][+build] or MAJOR.MINOR.PATCH.STAMP, or die.
@@ -93,10 +97,12 @@ render_manifest() {
     "${SRC}/component.ini" > "${target}"
 }
 
-# The component, as retrobox-core has it in components/.
-build_component() {
-  local version="$1" root="${OUTDIR}/overlay"
-  rm -rf "${root}"
+# The AppImage: the component, with what an AppImage needs besides.
+build_appimage() {
+  local version="$1" machine work root
+  machine="$(uname -m)"
+  work="$(mktemp -d)"
+  root="${work}/AppDir"
   install -d "${root}/bin" "${root}/share"
   install -m 644 "${SRC}/target/component.ini" "${root}/component.ini"
   printf '%s\n' "${version}" > "${root}/VERSION"
@@ -110,6 +116,18 @@ build_component() {
   install -m 644 "${SRC}/assets/icons/NOTICE" "${SRC}/assets/icons/LICENSE-remixicon" \
     "${SRC}/assets/icons/LICENSE-lucide" "${SRC}/assets/icons/LICENSE-emulationstation" \
     "${root}/share/licenses/icons/"
+  ln -s bin/retrobox-overlay "${root}/AppRun"
+  # (it must have both, though nothing shows them)
+  printf '[Desktop Entry]\nType=Application\nName=retrobox-overlay\nExec=retrobox-overlay\nIcon=retrobox-overlay\nCategories=Game;\n' \
+    > "${root}/retrobox-overlay.desktop"
+  printf '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>\n' > "${root}/retrobox-overlay.svg"
+
+  curl -fsSL -o "${work}/appimagetool" "${APPIMAGETOOL}/appimagetool-${machine}.AppImage"
+  curl -fsSL -o "${work}/runtime" "${APPIMAGE_RUNTIME}/runtime-${machine}"
+  chmod +x "${work}/appimagetool"
+  ARCH="${machine}" APPIMAGE_EXTRACT_AND_RUN=1 "${work}/appimagetool" --no-appstream \
+    --runtime-file "${work}/runtime" "${root}" "${OUTDIR}/retrobox-overlay-${machine}.AppImage"
+  rm -rf "${work}"
 }
 
 while (($# > 0)); do
@@ -124,7 +142,7 @@ while (($# > 0)); do
       OUTDIR="$2"
       shift 2
       ;;
-    deb | rpm | all | component)
+    deb | rpm | appimage | all)
       FORMAT="$1"
       shift
       ;;
@@ -177,8 +195,8 @@ if [[ "${FORMAT}" == rpm || "${FORMAT}" == all ]]; then
   [[ -n "${STAMP}" ]] && rpm_args+=(--set-metadata "release = \"1.${STAMP}\"")
   cargo generate-rpm "${rpm_args[@]}" --output "${OUTDIR}/"
 fi
-if [[ "${FORMAT}" == component ]]; then
-  build_component "${PACKAGE_VERSION}"
+if [[ "${FORMAT}" == appimage || "${FORMAT}" == all ]]; then
+  build_appimage "${PACKAGE_VERSION}"
 fi
 
 echo "package.sh: packages in ${OUTDIR}:"
