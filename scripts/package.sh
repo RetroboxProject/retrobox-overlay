@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Build the retrobox-overlay .deb, .rpm and/or component tarball for the
+# Build the retrobox-overlay .deb and/or .rpm, or its component folder, for the
 # architecture of this machine.
 #
-#   scripts/package.sh [--version VERSION] [--outdir DIR] [deb|rpm|tarball|all]
+#   scripts/package.sh [--version VERSION] [--outdir DIR] [deb|rpm|all|component]
 #
 # Needs: cargo (Rust >= rust-version in Cargo.toml), cargo-deb for the .deb,
 # cargo-generate-rpm for the .rpm, and the libxkbcommon development files.
 # The package metadata (dependencies, assets) lives in Cargo.toml. The
-# tarball (retrobox-overlay-<version>-<arch>.tar.gz) is the component as
-# retrobox-core installs it in its components/ folder (see its
-# components/README.md): overlay/ with component.ini, bin/ and share/.
+# component is DIR/overlay/, with component.ini, bin/ and share/: what goes in
+# the components/ folder of retrobox-core (see its components/README.md), in the
+# tarball it makes of all of Retrobox or in a checkout.
 #
 # --version  vMAJOR.MINOR[.PATCH] or MAJOR.MINOR[.PATCH]; a missing patch is 0.
 #            A fourth numeric component (MAJOR.MINOR.PATCH.STAMP, used by the
@@ -19,7 +19,7 @@
 #            the build and restored afterwards. Empty or absent: keep the
 #            Cargo.toml version.
 # --outdir   Where the packages go (default: dist/ in the repository).
-# deb|rpm|tarball|all  What to build (default: all).
+# deb|rpm|all|component  What to build (default: all, the two packages).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
@@ -93,11 +93,10 @@ render_manifest() {
     "${SRC}/component.ini" > "${target}"
 }
 
-# The component tarball: overlay/ as retrobox-core installs it.
-build_tarball() {
-  local version="$1" arch="$2" stage root
-  stage="$(mktemp -d)"
-  root="${stage}/overlay"
+# The component, as retrobox-core has it in components/.
+build_component() {
+  local version="$1" root="${OUTDIR}/overlay"
+  rm -rf "${root}"
   install -d "${root}/bin" "${root}/share"
   install -m 644 "${SRC}/target/component.ini" "${root}/component.ini"
   printf '%s\n' "${version}" > "${root}/VERSION"
@@ -111,9 +110,6 @@ build_tarball() {
   install -m 644 "${SRC}/assets/icons/NOTICE" "${SRC}/assets/icons/LICENSE-remixicon" \
     "${SRC}/assets/icons/LICENSE-lucide" "${SRC}/assets/icons/LICENSE-emulationstation" \
     "${root}/share/licenses/icons/"
-  tar -C "${stage}" --owner=0 --group=0 --numeric-owner --sort=name \
-    -czf "${OUTDIR}/retrobox-overlay-${version}-${arch}.tar.gz" overlay
-  rm -rf "${stage}"
 }
 
 while (($# > 0)); do
@@ -128,7 +124,7 @@ while (($# > 0)); do
       OUTDIR="$2"
       shift 2
       ;;
-    deb | rpm | tarball | all)
+    deb | rpm | all | component)
       FORMAT="$1"
       shift
       ;;
@@ -181,8 +177,8 @@ if [[ "${FORMAT}" == rpm || "${FORMAT}" == all ]]; then
   [[ -n "${STAMP}" ]] && rpm_args+=(--set-metadata "release = \"1.${STAMP}\"")
   cargo generate-rpm "${rpm_args[@]}" --output "${OUTDIR}/"
 fi
-if [[ "${FORMAT}" == tarball || "${FORMAT}" == all ]]; then
-  build_tarball "${PACKAGE_VERSION}" "${ARCH}"
+if [[ "${FORMAT}" == component ]]; then
+  build_component "${PACKAGE_VERSION}"
 fi
 
 echo "package.sh: packages in ${OUTDIR}:"
