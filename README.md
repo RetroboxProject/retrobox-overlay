@@ -263,8 +263,6 @@ packaged) and its page of the settings window
 [`share/settings/i18n/`](share/settings/i18n)). The packages install it in
 `/usr/share/retrobox/components/overlay/`; the tarball is the same folder, for a checkout of
 retrobox-core (`bin/retrobox --install-component retrobox-overlay-<version>-<arch>.tar.gz`).
-They also add the repository to `retrobox-update`'s release lists
-(`/usr/share/retrobox/releases.d/50-retrobox-overlay.list`).
 
 EmulationStation's resources (the on-screen keyboard's button icons) are found in
 `$RETROBOX_FRONTEND_DIR`, else the `emulationstation` component's folder, else the
@@ -344,7 +342,7 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
   overlay grabs the keyboard and raises itself when another window is restacked above it, and
   gives the focus back to the game on closing. Without a compositing manager the dim is a
   darkened copy of the screen.
-* **Brightness:** the kernel's backlight in sysfs (on a console, retrobox-system-settings'
+* **Brightness:** the kernel's backlight in sysfs (on a console, retrobox-console-settings'
   udev rule lets the `video` group write it), else logind (`busctl`), else `brightnessctl`. The main screen is the only one
   on, else X11's primary output, KDE's (`kscreen-doctor`) or the one the overlay shows on.
 * **Volume:** `wpctl` or `pactl`; changes elsewhere are followed through `pw-dump --monitor`

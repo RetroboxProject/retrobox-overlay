@@ -12,7 +12,7 @@
 //! one the overlay shows on.
 //!
 //! The backlight is written in sysfs when allowed (on a console,
-//! retrobox-system-settings' udev rule lets the `video` group), else through logind (`SetBrightness`, allowed
+//! retrobox-console-settings' udev rule lets the `video` group), else through logind (`SetBrightness`, allowed
 //! to the active session), else `brightnessctl`; the first way that works
 //! is kept. NVIDIA's `nvidia_0` refuses a change while it is still fading to
 //! the last one (`EPROTO`): that change is skipped, the next one comes soon.
