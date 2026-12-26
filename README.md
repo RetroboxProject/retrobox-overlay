@@ -344,8 +344,8 @@ only one overlay or keyboard runs at a time (`overlay.lock`), and a second start
   overlay grabs the keyboard and raises itself when another window is restacked above it, and
   gives the focus back to the game on closing. Without a compositing manager the dim is a
   darkened copy of the screen.
-* **Brightness:** the kernel's backlight in sysfs (retrobox-core's udev rule lets the `video`
-  group write it), else logind (`busctl`), else `brightnessctl`. The main screen is the only one
+* **Brightness:** the kernel's backlight in sysfs (on a console, retrobox-system-settings'
+  udev rule lets the `video` group write it), else logind (`busctl`), else `brightnessctl`. The main screen is the only one
   on, else X11's primary output, KDE's (`kscreen-doctor`) or the one the overlay shows on.
 * **Volume:** `wpctl` or `pactl`; changes elsewhere are followed through `pw-dump --monitor`
   or `pactl subscribe`, never polled.
