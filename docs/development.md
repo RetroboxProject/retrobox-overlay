@@ -27,7 +27,8 @@ What the menu reads, in `$XDG_RUNTIME_DIR/retrobox`:
 - `launch.json`: whether a game is starting or ending. The menu does not open then.
 
 And, from EmulationStation, `es_settings.cfg` (language, sizes, clock, buttons, sounds), `es_input.cfg` (the controllers) and
-`/tmp/game.xml` (name and time played).
+`/tmp/game.xml` (name and time played). In the sessions of retrobox-console-settings, the defaults of the machine are under
+`es_settings.cfg`: `/etc/retrobox/retrostation.cfg` and `retrostation.cfg.d/*.cfg`.
 
 ## Why it is made this way
 

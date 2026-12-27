@@ -127,6 +127,23 @@ impl Options {
     }
 }
 
+/// A file of the machine and the ones of its folder (`<file>.d`, with the same
+/// extension, by their names), in the order in which they are read.
+fn with_drop_ins(file: PathBuf) -> Vec<PathBuf> {
+    let mut folder = file.clone().into_os_string();
+    folder.push(".d");
+    let mut others: Vec<PathBuf> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension() == file.extension())
+        .collect();
+    others.sort();
+    others.insert(0, file);
+    others
+}
+
 /// Where the options are, the later ones going before.
 fn files() -> Vec<PathBuf> {
     let mut dirs = paths::config_dirs();
@@ -137,7 +154,7 @@ fn files() -> Vec<PathBuf> {
         .is_ok_and(|session| matches!(session.as_str(), "labwc" | "openbox"));
     dirs.into_iter()
         .filter(|_| own_session)
-        .map(|dir| dir.join("retrostation.cfg"))
+        .flat_map(|dir| with_drop_ins(dir.join("retrostation.cfg")))
         .chain(user)
         .collect()
 }
@@ -185,6 +202,29 @@ mod tests {
             }
         );
         assert!(!interface.clock_12h && !interface.invert_buttons);
+    }
+
+    #[test]
+    fn the_folder_of_a_file_is_read_after_it() {
+        let dir = std::env::temp_dir().join(format!("retrobox-drop-ins-{}", std::process::id()));
+        let file = dir.join("retrostation.cfg");
+        assert_eq!(with_drop_ins(file.clone()), std::slice::from_ref(&file));
+
+        let folder = dir.join("retrostation.cfg.d");
+        std::fs::create_dir_all(&folder).unwrap();
+        for name in ["20-switch.cfg", "10-sizes.cfg", "10-sizes.cfg.bak"] {
+            std::fs::write(folder.join(name), "").unwrap();
+        }
+        let files = with_drop_ins(file.clone());
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            files,
+            [
+                file,
+                folder.join("10-sizes.cfg"),
+                folder.join("20-switch.cfg")
+            ]
+        );
     }
 
     #[test]
