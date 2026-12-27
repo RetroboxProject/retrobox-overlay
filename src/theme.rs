@@ -47,11 +47,12 @@ pub struct TextStyle {
 mod look {
     use super::Rgba;
 
-    pub const PAGE: Rgba = Rgba(0x2929_31FF);
+    /// Behind the entries: darker than there, as this look is the only one.
+    pub const PAGE: Rgba = Rgba(0x1F1F_27FF);
     /// The bands of the title and the help.
     pub const EDGE: Rgba = Rgba(0x1717_1FFF);
     /// The names of the groups.
-    pub const GROUP: Rgba = Rgba(0x1D1D_25FF);
+    pub const GROUP: Rgba = Rgba(0x1717_1FFF);
     pub const TEXT: Rgba = Rgba(0xF2F2_F7FF);
     /// Secondary text: the disc line, a notice's.
     pub const TEXT_DIM: Rgba = Rgba(0xA0A0_ADFF);
