@@ -17,6 +17,7 @@
 mod bind;
 mod engine;
 mod output;
+mod seats;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -28,6 +29,7 @@ use serde_json::{Map, Value};
 use self::bind::Ranges;
 use self::engine::{Code, Engine};
 use self::output::Output;
+use self::seats::{Identity, Seats};
 use retrobox_input::es_input::Layout;
 use retrobox_input::pad_profile::{self as profile, Profile, Section};
 
@@ -92,6 +94,7 @@ struct Pad {
 #[derive(Default)]
 pub struct Mapper {
     session: Option<Session>,
+    seats: Seats,
     pads: HashMap<PathBuf, Pad>,
     keyboard: Option<Engine>,
     output: Output,
@@ -134,6 +137,7 @@ impl Mapper {
             .chain([keyboard.clone()])
             .collect();
         self.output = Output::for_profiles(&profiles);
+        self.seats = Seats::new(&session.players);
         let keyboard = bind::keyboard(&keyboard);
         self.keyboard = (!keyboard.is_empty()).then(|| Engine::new(keyboard));
         log::info!(
@@ -156,7 +160,7 @@ impl Mapper {
         let Some(session) = &self.session else {
             return;
         };
-        let Some(&player) = session.players.get(&resolved(path)) else {
+        let Some(player) = self.seats.take(&resolved(path), Identity::of(device)) else {
             return;
         };
         let profile = profile::read(&session.data, Section::Player(player));
@@ -192,8 +196,9 @@ impl Mapper {
         );
     }
 
-    /// A controller gone: what it held is let go.
+    /// A controller gone: what it held is let go. It is mapped again when it comes back.
     pub fn detach(&mut self, path: &Path) {
+        self.seats.leave(&resolved(path));
         if let Some(mut pad) = self.pads.remove(path) {
             pad.engine.release_all(Instant::now(), &mut self.output);
         }
