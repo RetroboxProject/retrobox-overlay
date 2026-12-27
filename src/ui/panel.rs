@@ -146,8 +146,9 @@ impl Page {
 /// a line.
 const LETTER_HEIGHT: f32 = 0.72;
 const LINE_SPACING: f32 = 1.5;
-/// An entry's icon and the space after it, relative to its capitals.
-const ROW_ICON: f32 = 1.7;
+/// The icon next to a text and the space after an entry's, relative to the
+/// capitals.
+const ICON_SIZE: f32 = 1.7;
 const ROW_ICON_GAP: f32 = 0.85;
 /// The help's glyphs, relative to its capitals.
 const HELP_GLYPH: f32 = 1.5;
@@ -385,6 +386,11 @@ impl Element {
             letter_height: size * LETTER_HEIGHT,
             color: style.color,
         }
+    }
+
+    /// The size of the icon next to it.
+    pub(super) fn icon_size(&self) -> f32 {
+        (self.letter_height * ICON_SIZE).round().max(1.0)
     }
 }
 
@@ -741,11 +747,6 @@ impl Panel {
         true
     }
 
-    /// The entries' icon size.
-    fn row_icon(&self) -> f32 {
-        (self.text.letter_height * ROW_ICON).round().max(1.0)
-    }
-
     /// The space between an entry's icon and its text.
     fn icon_gap(&self) -> f32 {
         (self.text.letter_height * ROW_ICON_GAP).round()
@@ -755,7 +756,7 @@ impl Panel {
     /// end of the row's padding.
     fn track(&self) -> (f32, f32) {
         let padding = self.metrics.row_padding();
-        let start = padding + self.row_icon() + self.icon_gap();
+        let start = padding + self.text.icon_size() + self.icon_gap();
         (start, self.width as f32 - padding)
     }
 
@@ -1286,7 +1287,7 @@ impl Panel {
         let (padding, y, inner) = at;
         let height = self.small.font.line_height;
         let color = self.small.color;
-        let icon_size = (self.small.letter_height * ROW_ICON).round().max(1.0);
+        let icon_size = self.small.icon_size();
         let gap = icon_size * 0.4;
         let (font, status) = fonts.fit(&self.small.font, status, inner - icon_size - gap, 0.8);
         let text_width = fonts.measure(&font, &status);
@@ -1379,7 +1380,7 @@ impl Panel {
         let padding = self.metrics.row_padding();
         let mut left = padding;
         let mut right = self.width as f32 - padding;
-        let size = self.row_icon();
+        let size = self.text.icon_size();
         if let Some(icon) = entry.icon {
             let at = (left, y + (height - size) / 2.0);
             draw_icon(pixmap, icon, size, at, color);
@@ -1503,7 +1504,7 @@ impl Panel {
             MenuAction::Slider(SliderKind::Volume) => Icon::volume(value),
             _ => Icon::Sun,
         };
-        let size = self.row_icon();
+        let size = self.text.icon_size();
         let at = (padding, y + (height - size) / 2.0);
         draw_icon(pixmap, icon, size, at, color);
         // (over the accent, the accent would not show)

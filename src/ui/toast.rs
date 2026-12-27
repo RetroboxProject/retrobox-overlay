@@ -22,8 +22,10 @@ const PAD_Y: f32 = 0.6;
 const ICON: f32 = 1.2;
 /// The text's lines at most (the last one takes the rest).
 const MAX_LINES: usize = 3;
-/// The volume's card is narrower, relative to the screen's smaller side.
+/// The volume's card is narrower, relative to the screen's smaller side, and
+/// lower: its icon is an entry's, and its padding, thinner.
 const VOLUME_WIDTH: f32 = 0.4;
+const VOLUME_PAD_Y: f32 = 0.4;
 /// Its bar's thickness, relative to the icon.
 const BAR_THICKNESS: f32 = 0.2;
 
@@ -49,11 +51,12 @@ impl ToastCard {
         title.font = title.font.bold();
         let text = Element::new(&theme.text_small, metrics.notice());
 
-        // the padding at the sides, and the thinner one above and below
+        // the padding at the sides
         let pad = (text.letter_height * 1.1).round();
-        let pad_y = (pad * PAD_Y).round();
-        let icon = (title.font.line_height * ICON).round();
         if let Some(level) = toast.level {
+            // as low as an entry of the menu
+            let icon = title.icon_size();
+            let pad_y = (pad * VOLUME_PAD_Y).round();
             let card_width = (base * VOLUME_WIDTH).min(width * MAX_WIDTH).round();
             let card_height = (pad_y * 2.0 + icon).round();
             let mut pixmap = card(theme, (card_width, card_height), metrics.radius())?;
@@ -71,6 +74,8 @@ impl ToastCard {
                 margin: pad as u32,
             });
         }
+        let pad_y = (pad * PAD_Y).round();
+        let icon = (title.font.line_height * ICON).round();
         let card_width = (base * WIDTH).min(width * MAX_WIDTH).round();
         let text_left = pad * 2.0 + icon;
         let text_width = (card_width - text_left - pad).max(1.0);
