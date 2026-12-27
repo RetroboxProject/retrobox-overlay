@@ -163,12 +163,6 @@ mod tests {
             for id in [
                 "menu-quit",
                 "menu-save-quit",
-                "menu-audio",
-                "audio-output",
-                "audio-profile",
-                "audio-no-outputs",
-                "audio-loading",
-                "help-audio",
                 "help-quit",
                 "power-title",
                 "help-hold-unsaved",

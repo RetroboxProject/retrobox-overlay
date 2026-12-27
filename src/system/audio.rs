@@ -2,10 +2,7 @@
 //! `PipeWire` (`wpctl`) or `PulseAudio` (`pactl`, which also works with
 //! `PipeWire`'s `PulseAudio` server).
 
-pub mod devices;
-pub mod hub;
-mod pipewire;
-mod pulse;
+pub mod watch;
 
 use super::{output, run};
 

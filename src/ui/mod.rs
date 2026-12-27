@@ -1,6 +1,5 @@
 //! Drawing: the side menu, the on-screen keyboard and their text.
 
-pub mod audio;
 pub mod battery;
 pub mod glyphs;
 pub mod icons;

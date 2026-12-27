@@ -24,7 +24,7 @@ nix = { version = "0.31", features = ["signal", "fs", "process", "user", "inotif
 roxmltree = "0.21"
 rust-ini = "0.21"
 rustix = { version = "1", features = ["process"] }
-serde_json = { version = "1", features = ["raw_value"] }
+serde_json = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -92,10 +92,9 @@ license-file = ["LICENSE", "0"]
 section = "games"
 priority = "optional"
 # $auto: the shared libraries the binary links (libc, libxkbcommon);
-# retrobox-emulationstation: its theme export and its help icons, read at
-# run time; retrobox-core: the launcher's control channel, retrobox-emukill
+# retrobox-emulationstation: its settings, read at run time; retrobox-core: the launcher's control channel, retrobox-emukill
 depends = "$auto, retrobox-core, retrobox-emulationstation"
-# the volume and the audio page (wpctl and pw-dump / pactl), the menu's sounds
+# the volume (wpctl and pw-dump / pactl), the menu's sounds
 # (pw-cat / pacat), a backlight without logind (brightnessctl)
 suggests = "wireplumber, pipewire-bin | pulseaudio-utils, brightnessctl"
 extended-description = """\

@@ -10,7 +10,7 @@
 //! volume), as tall as an entry: their icon and a thin track with a knob, like
 //! the Switch's.
 //! A page can take the entries' place: the save states' slots, or a list of
-//! choices (the audio outputs and profiles, the System page).
+//! choices (the System page).
 
 use cosmic_text::Align;
 use tiny_skia::{FilterQuality, Paint, PathBuilder, Pixmap, PixmapPaint, Rect, Transform};
@@ -113,8 +113,7 @@ pub struct ListRow {
     pub icon: Option<Icon>,
 }
 
-/// A page of choices, shown instead of the main entries (the audio outputs
-/// and profiles, the power options).
+/// A page of choices, shown instead of the main entries (the System page).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListPage {
     pub title: String,

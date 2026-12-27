@@ -44,7 +44,6 @@ It takes a few MB, and runs only while it is shown. The game goes on under it: p
 | Back | The one that goes back, or Home | Esc | Click outside |
 | Between the list and the sliders | L1 / R1 | Page up / down | |
 | Volume | Right stick, anywhere | | Drag the slider |
-| Outputs of the sound | X on the volume | F2 | |
 
 Home without holding it goes to the first screen of Retrobox.
 

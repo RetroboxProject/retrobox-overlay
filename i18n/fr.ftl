@@ -38,12 +38,6 @@ help-adjust = RÉGLER
 help-mute = MUET
 help-move = DÉPLACER
 
-menu-audio = Audio
-audio-output = Périphérique de sortie
-audio-profile = Profil
-audio-no-outputs = Aucune sortie audio trouvée
-audio-loading = Chargement…
-help-audio = AUDIO
 help-quit = QUITTER LE JEU
 # the on-screen keyboard's keys
 osk-accents = Accents

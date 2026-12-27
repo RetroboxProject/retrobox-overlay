@@ -38,12 +38,6 @@ help-adjust = ADJUST
 help-mute = MUTE
 help-move = MOVE
 
-menu-audio = Audio
-audio-output = Output device
-audio-profile = Profile
-audio-no-outputs = No audio outputs found
-audio-loading = Loading…
-help-audio = AUDIO
 help-quit = QUIT GAME
 # the on-screen keyboard's keys
 osk-accents = Accents

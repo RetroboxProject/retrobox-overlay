@@ -14,7 +14,7 @@
 //!
 //! The volume is also followed from outside: when something else changes it
 //! (the volume keys, another output becoming the default), the sound server
-//! tells (see `audio/hub.rs`), the thread that applies the volume reads it
+//! tells (see `audio/watch.rs`), the thread that applies the volume reads it
 //! again, and the slider follows with a `Msg::Volume`.
 
 pub mod audio;
@@ -30,8 +30,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use audio::Mixer;
-use audio::devices::Snapshot;
-use audio::hub::Hub;
+use audio::watch::Watcher;
 use brightness::Screen;
 
 /// What a slider controls.
@@ -128,10 +127,6 @@ pub enum Msg {
     Found(Found),
     /// The volume was changed from outside.
     Volume(VolumeChange),
-    /// The audio menu's backend, following the sound server.
-    Audio(Box<Hub>),
-    /// The outputs and profiles, while the audio page is open.
-    Devices(Snapshot),
     /// The display settings' primary screen (None: none set, or no way
     /// to ask).
     Primary(Option<String>),
@@ -148,14 +143,11 @@ pub fn read_volume(sender: calloop::channel::Sender<Msg>) {
             return;
         };
         let tool = mixer.tool();
-        let Some(found) = Found::new(Control::Volume(mixer), Some(sender.clone())) else {
+        let Some(mut found) = Found::new(Control::Volume(mixer), Some(sender.clone())) else {
             return;
         };
-        let hub = Hub::start(tool, found.setter.refresher(), sender.clone());
+        found.setter.watcher = Watcher::start(tool, Refresher(Arc::clone(&found.setter.shared)));
         sender.send(Msg::Found(found)).ok();
-        if let Some(hub) = hub {
-            sender.send(Msg::Audio(Box::new(hub))).ok();
-        }
     });
 }
 
@@ -186,6 +178,8 @@ pub struct Setter {
     /// asked is out of date.
     generation: Arc<AtomicU64>,
     thread: Option<JoinHandle<()>>,
+    /// What tells of the changes from outside (the volume's).
+    watcher: Option<Watcher>,
 }
 
 /// The volume, as the thread that applies it found it changed from outside.
@@ -199,7 +193,6 @@ pub struct VolumeChange {
 }
 
 /// What a thread that follows the sound server asks of the volume's thread.
-#[derive(Clone)]
 pub struct Refresher(Arc<(Mutex<Pending>, Condvar)>);
 
 impl Refresher {
@@ -254,13 +247,8 @@ impl Setter {
             shared,
             generation,
             thread,
+            watcher: None,
         }
-    }
-
-    /// What a thread that follows the sound server calls to have the value
-    /// read again.
-    pub fn refresher(&self) -> Refresher {
-        Refresher(Arc::clone(&self.shared))
     }
 
     /// How many changes have been asked for.

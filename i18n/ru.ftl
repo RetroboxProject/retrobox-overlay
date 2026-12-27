@@ -38,12 +38,6 @@ help-adjust = НАСТРОИТЬ
 help-mute = БЕЗ ЗВУКА
 help-move = ДВИГАТЬ
 
-menu-audio = Звук
-audio-output = Устройство вывода
-audio-profile = Профиль
-audio-no-outputs = Аудиовыходы не найдены
-audio-loading = Загрузка…
-help-audio = ЗВУК
 help-quit = ВЫЙТИ ИЗ ИГРЫ
 # the on-screen keyboard's keys
 osk-accents = Акценты

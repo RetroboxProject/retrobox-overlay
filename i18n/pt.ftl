@@ -38,12 +38,6 @@ help-adjust = AJUSTAR
 help-mute = SILENCIAR
 help-move = MOVER
 
-menu-audio = Áudio
-audio-output = Dispositivo de saída
-audio-profile = Perfil
-audio-no-outputs = Nenhuma saída de áudio encontrada
-audio-loading = A carregar…
-help-audio = ÁUDIO
 help-quit = SAIR DO JOGO
 # the on-screen keyboard's keys
 osk-accents = Acentos

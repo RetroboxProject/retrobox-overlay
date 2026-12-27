@@ -42,8 +42,6 @@ pub enum Nav {
     Close,
     /// Nintendo's X (the top face button): the options of what is selected.
     Options,
-    /// F2: the audio page, wherever the selection is.
-    Audio,
     /// The right stick up and down: the volume of the menu, the size of the
     /// on-screen keyboard.
     StickUp,

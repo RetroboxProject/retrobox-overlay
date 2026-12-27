@@ -38,12 +38,6 @@ help-adjust = DOITU
 help-mute = ISILDU
 help-move = MUGITU
 
-menu-audio = Audioa
-audio-output = Irteerako gailua
-audio-profile = Profila
-audio-no-outputs = Ez da audio-irteerarik aurkitu
-audio-loading = Kargatzen…
-help-audio = AUDIOA
 help-quit = IRTEN JOKOTIK
 # the on-screen keyboard's keys
 osk-accents = Azentuak

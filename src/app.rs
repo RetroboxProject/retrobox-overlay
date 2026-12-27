@@ -69,8 +69,6 @@ use crate::input::{self, Input, Nav, Pad};
 use crate::playtime::PlayClock;
 use crate::savestates::StateMode;
 use crate::sound::{Sound, Sounds};
-use crate::system::audio::devices::{Action, Snapshot};
-use crate::system::audio::hub::Hub;
 use crate::system::brightness::{self, Screens};
 use crate::system::performance::Performance;
 use crate::system::power::PowerAction;
@@ -79,7 +77,6 @@ use crate::system::{Control, Found, Msg, STEP, Setter, SliderKind, VolumeChange}
 use crate::theme::MenuTheme;
 use crate::toast::Toast;
 use crate::trace::{self, trace};
-use crate::ui::audio::AudioMenu;
 use crate::ui::glyphs::Glyph;
 use crate::ui::icons::Icon;
 use crate::ui::layout::Layout;
@@ -309,16 +306,9 @@ struct State {
     /// Redraws put off until the compositor shows the last frame.
     late: Late,
     frames: Frames,
-    /// What follows the sound server, once it is known to be there.
-    audio: Option<Box<Hub>>,
-    /// The outputs and profiles, as last sent while the audio page is open.
-    devices: Option<Snapshot>,
-    /// What each row of the audio page asks for (nothing for a header).
-    audio_rows: Vec<Option<Action>>,
-    /// What each row of the power page does (nothing for a header).
-    power_rows: Vec<Option<PowerRow>>,
-    /// Which list page is open, if one is.
-    list: Option<ListKind>,
+    /// What each row of the System page does (nothing for a header), while
+    /// it is open.
+    power_rows: Option<Vec<Option<PowerRow>>>,
     /// The menu's sounds.
     sounds: Sounds,
     /// The button (or finger) held on the panel, and what it turned into.
@@ -393,15 +383,6 @@ impl Focus {
             Target::Slider(_) => Self::Slider,
         }
     }
-}
-
-/// The list pages.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ListKind {
-    /// The audio outputs and profiles.
-    Audio,
-    /// Sleep; outside games, restart and turn off.
-    Power,
 }
 
 /// What closes the overlay from outside: SIGUSR1 (the overlay started
@@ -537,11 +518,7 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
         stick_volume: es_settings::right_stick_volume(),
         late: Late::default(),
         frames: Frames::default(),
-        audio: None,
-        devices: None,
-        audio_rows: Vec::new(),
-        power_rows: Vec::new(),
-        list: None,
+        power_rows: None,
         brightness_settled: false,
         controls: None,
     };
@@ -1094,7 +1071,6 @@ impl State {
             return;
         };
         let focus = Focus::of(panel);
-        let audio = self.audio.as_ref().is_some_and(|hub| hub.lists_devices());
         let (ok, back) = self.content.theme.ok_and_back();
         let texts = &self.content.translator;
         let prompt = |glyph, key: &str| HelpPrompt {
@@ -1110,9 +1086,6 @@ impl State {
         match focus {
             Focus::Slider => prompts.push(prompt(Glyph::LeftRight, "help-adjust")),
             Focus::Volume => {
-                if audio {
-                    prompts.push(prompt(Glyph::North, "help-audio"));
-                }
                 prompts.push(prompt(ok, "help-mute"));
                 prompts.push(prompt(Glyph::LeftRight, "help-adjust"));
             }
@@ -1259,11 +1232,6 @@ impl State {
             Msg::Found(found) => self.slider_found(found),
             Msg::Primary(primary) => self.settle_brightness(primary.as_deref()),
             Msg::Volume(change) => self.volume_changed(change),
-            Msg::Audio(hub) => {
-                self.audio = Some(hub);
-                self.draw_menu_help();
-            }
-            Msg::Devices(snapshot) => self.devices_changed(snapshot),
             Msg::Performance(current) => {
                 if let Some(performance) = self.content.performance.as_mut() {
                     performance.settled(current);
@@ -1291,77 +1259,6 @@ impl State {
         }
     }
 
-    /// The outputs and profiles changed while the audio page is open.
-    fn devices_changed(&mut self, snapshot: Snapshot) {
-        self.devices = Some(snapshot);
-        self.show_devices(None);
-    }
-
-    /// Show the outputs and profiles on the audio page, when it is open;
-    /// `select` is the row to select (the one selected by default).
-    fn show_devices(&mut self, select: Option<usize>) {
-        if self.list != Some(ListKind::Audio) {
-            return;
-        }
-        let (page, rows) = AudioMenu::new(&self.content.translator).page(self.devices.as_ref());
-        let Some((panel, _)) = self.panel.as_mut() else {
-            return;
-        };
-        // the same choice stays selected when the rows move
-        let select = select.or_else(|| {
-            let wanted = panel
-                .selected_row()
-                .and_then(|row| self.audio_rows.get(row))?;
-            wanted
-                .as_ref()
-                .and_then(|wanted| rows.iter().position(|row| row.as_ref() == Some(wanted)))
-        });
-        if panel.update_list(page, select) {
-            self.audio_rows = rows;
-            self.draw_panel();
-            self.draw_menu_help();
-        }
-    }
-
-    /// Show the audio page (X on the volume, F2): where the sound goes and
-    /// how its card is used.
-    fn open_audio(&mut self) {
-        let Some(hub) = self.audio.as_ref().filter(|hub| hub.lists_devices()) else {
-            log::info!("the audio page is not available: no way to follow the sound server");
-            return;
-        };
-        let Some((panel, _)) = self.panel.as_mut() else {
-            return;
-        };
-        if panel.page_open() {
-            return;
-        }
-        hub.watch_devices(true);
-        let (page, rows) = AudioMenu::new(&self.content.translator).page(self.devices.as_ref());
-        self.audio_rows = rows;
-        self.list = Some(ListKind::Audio);
-        panel.open_list(page);
-        self.draw_panel();
-        self.draw_menu_help();
-    }
-
-    /// A row of the audio page was chosen.
-    fn choose_audio(&mut self, row: usize) {
-        let Some(action) = self.audio_rows.get(row).cloned().flatten() else {
-            return;
-        };
-        let (Some(hub), Some(snapshot)) = (self.audio.as_ref(), self.devices.as_mut()) else {
-            return;
-        };
-        if snapshot.is_current(&action) {
-            return;
-        }
-        // shown at once; the sound server's word follows (and corrects it)
-        snapshot.apply(&action);
-        hub.apply(action);
-        self.show_devices(Some(row));
-    }
-
     /// Show the System page: the power options' row, the update outside
     /// games, a Nintendo Switch's performance profiles. With nothing but the
     /// power options, their popup at once.
@@ -1380,8 +1277,7 @@ impl State {
             &self.content.power,
             self.content.performance.as_ref(),
         );
-        self.power_rows = rows;
-        self.list = Some(ListKind::Power);
+        self.power_rows = Some(rows);
         panel.open_list(page);
         self.draw_panel();
         self.draw_menu_help();
@@ -1390,7 +1286,7 @@ impl State {
     /// Show the power page again, when it is open (the profile in use
     /// changed); `select` is the row to select (else the same one).
     fn show_power(&mut self, select: Option<usize>) {
-        if self.list != Some(ListKind::Power) {
+        if self.power_rows.is_none() {
             return;
         }
         let (page, rows) = power::page(
@@ -1403,7 +1299,7 @@ impl State {
         };
         let select = select.or_else(|| panel.selected_row());
         if panel.update_list(page, select) {
-            self.power_rows = rows;
+            self.power_rows = Some(rows);
             self.draw_panel();
             self.draw_menu_help();
         }
@@ -1412,7 +1308,8 @@ impl State {
     /// A row of the power page was chosen: an action closes the overlay, a
     /// profile is changed to.
     fn choose_power(&mut self, row: usize) {
-        match self.power_rows.get(row).copied().flatten() {
+        let chosen = self.power_rows.as_ref().and_then(|rows| rows.get(row));
+        match chosen.copied().flatten() {
             Some(PowerRow::Action(action)) => self.outcome = Some(Outcome::Power(action)),
             Some(PowerRow::Mode(id)) => {
                 let changed = self
@@ -1424,15 +1321,6 @@ impl State {
                     self.show_power(Some(row));
                 }
             }
-            None => {}
-        }
-    }
-
-    /// A row of the open list page was chosen.
-    fn choose_row(&mut self, row: usize) {
-        match self.list {
-            Some(ListKind::Audio) => self.choose_audio(row),
-            Some(ListKind::Power) => self.choose_power(row),
             None => {}
         }
     }
@@ -1575,7 +1463,7 @@ impl State {
                 return;
             }
             Some(MenuAction::Choice(row)) => {
-                self.choose_row(row);
+                self.choose_power(row);
                 return;
             }
             Some(MenuAction::Power) => {
@@ -1723,12 +1611,7 @@ impl State {
             .as_mut()
             .is_some_and(|(panel, _)| panel.close_page());
         if closed_page {
-            if self.list.take() == Some(ListKind::Audio)
-                && let Some(hub) = &self.audio
-            {
-                hub.watch_devices(false);
-            }
-            self.devices = None;
+            self.power_rows = None;
             self.draw_panel();
             self.draw_menu_help();
         } else {
@@ -1766,7 +1649,7 @@ impl State {
 
     /// Whether the right stick does something now: it sizes the on-screen
     /// keyboard, and sets the menu's volume when ES's option for that is on,
-    /// except in the pages (the slots, the audio devices).
+    /// except in the pages (the slots, the System page).
     fn stick_active(&self) -> bool {
         self.osk.is_some()
             || (self.stick_volume
@@ -1842,14 +1725,13 @@ impl State {
                 self.activate(action);
             }
             Nav::Back => self.back(),
-            // X on the volume, F2 anywhere: the audio page; X on a round
-            // button: the game closed at once
-            Nav::Options => match self.panel.as_ref().map(|(panel, _)| Focus::of(panel)) {
-                Some(Focus::Volume) => self.open_audio(),
-                Some(Focus::Quit) => self.quit_at_once(),
-                _ => {}
-            },
-            Nav::Audio => self.open_audio(),
+            // X on the entry to quit: the game closed at once
+            Nav::Options => {
+                let focus = self.panel.as_ref().map(|(panel, _)| Focus::of(panel));
+                if focus == Some(Focus::Quit) {
+                    self.quit_at_once();
+                }
+            }
             // the volume, wherever the selection is; a page that opened with
             // the stick held takes no more of it
             Nav::StickUp | Nav::StickDown => {
@@ -1942,7 +1824,7 @@ impl State {
                 self.outcome = Some(Outcome::Back);
                 return;
             }
-            Nav::Audio | Nav::VolumeUp | Nav::VolumeDown | Nav::Mute => None,
+            Nav::VolumeUp | Nav::VolumeDown | Nav::Mute => None,
         };
         if let Some(key) = key {
             self.osk_activate(key);
@@ -2480,7 +2362,6 @@ fn x11_key_nav(keycode: u8) -> Option<Nav> {
         KeyCode::KEY_ENTER | KeyCode::KEY_KPENTER | KeyCode::KEY_SPACE => Nav::Confirm,
         KeyCode::KEY_ESC | KeyCode::KEY_BACKSPACE => Nav::Back,
         KeyCode::KEY_F7 => Nav::Close,
-        KeyCode::KEY_F2 => Nav::Audio,
         KeyCode::KEY_VOLUMEUP => Nav::VolumeUp,
         KeyCode::KEY_VOLUMEDOWN => Nav::VolumeDown,
         KeyCode::KEY_MUTE => Nav::Mute,
@@ -2621,7 +2502,6 @@ fn key_nav(keysym: Keysym) -> Option<Nav> {
         Keysym::Return | Keysym::KP_Enter | Keysym::space => Nav::Confirm,
         Keysym::Escape | Keysym::BackSpace => Nav::Back,
         Keysym::F7 => Nav::Close,
-        Keysym::F2 => Nav::Audio,
         Keysym::XF86_AudioRaiseVolume => Nav::VolumeUp,
         Keysym::XF86_AudioLowerVolume => Nav::VolumeDown,
         Keysym::XF86_AudioMute => Nav::Mute,

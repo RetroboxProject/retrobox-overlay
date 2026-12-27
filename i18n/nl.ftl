@@ -38,12 +38,6 @@ help-adjust = AANPASSEN
 help-mute = DEMPEN
 help-move = VERPLAATS
 
-menu-audio = Audio
-audio-output = Uitvoerapparaat
-audio-profile = Profiel
-audio-no-outputs = Geen audio-uitvoer gevonden
-audio-loading = Laden…
-help-audio = AUDIO
 help-quit = SPEL AFSLUITEN
 # the on-screen keyboard's keys
 osk-accents = Accenten
