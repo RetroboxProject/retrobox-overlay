@@ -105,6 +105,18 @@ const FILES: &[(&str, &str)] = files![
     "xbox_mono/buttons_north",
     "xbox_mono/buttons_south",
     "xbox_mono/buttons_west",
+    "xbox_mono/dpad_leftright",
+    "xbox_one_color/button_hotkey",
+    "xbox_one_color/button_l",
+    "xbox_one_color/button_lt",
+    "xbox_one_color/button_r",
+    "xbox_one_color/button_rt",
+    "xbox_one_color/button_start",
+    "xbox_one_color/buttons_east",
+    "xbox_one_color/buttons_north",
+    "xbox_one_color/buttons_south",
+    "xbox_one_color/buttons_west",
+    "xbox_one_color/dpad_leftright",
 ];
 
 /// A button, by where it is: a prompt does not care what the controller calls it.
