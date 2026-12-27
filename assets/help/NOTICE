@@ -1,0 +1,9 @@
+The buttons in the help are the ones of retrostation (https://github.com/RetroboxProject/retrostation, resources/help), without any
+change: the ones that the overlay shows. Copy them again from there when they change.
+
+The glyphs of the buttons are made by its tools/make_button_glyphs.py. The letters are the outlines of Nunito Bold (Copyright 2014 The
+Nunito Project Authors) and, in the ones of Xbox, of Nunito Sans Bold (Copyright 2016 The Nunito Sans Project Authors), both under the
+SIL Open Font License 1.1. The rest is drawn in the script.
+The logos of PlayStation and Xbox say which button a glyph is of. Xbox is a trademark of
+Microsoft Corporation, and PlayStation is one of Sony Interactive Entertainment Inc. The drawing of the PlayStation one is from Simple Icons
+(CC0 1.0). button_hotkey.svg was drawn by Retrobox's author.
