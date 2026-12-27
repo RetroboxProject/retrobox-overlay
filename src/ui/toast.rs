@@ -23,8 +23,9 @@ const ICON: f32 = 1.2;
 /// The text's lines at most (the last one takes the rest).
 const MAX_LINES: usize = 3;
 /// The volume's card is narrower, relative to the screen's smaller side, and
-/// lower: its icon is an entry's.
+/// lower: its icon is an entry's, with a little more padding around it.
 const VOLUME_WIDTH: f32 = 0.4;
+const VOLUME_PAD_Y: f32 = 0.8;
 /// Its bar's thickness, relative to the icon.
 const BAR_THICKNESS: f32 = 0.2;
 
@@ -55,6 +56,7 @@ impl ToastCard {
         let pad_y = (pad * PAD_Y).round();
         if let Some(level) = toast.level {
             let icon = title.icon_size();
+            let pad_y = (pad * VOLUME_PAD_Y).round();
             let card_width = (base * VOLUME_WIDTH).min(width * MAX_WIDTH).round();
             let card_height = (pad_y * 2.0 + icon).round();
             let mut pixmap = card(theme, (card_width, card_height), metrics.radius())?;
