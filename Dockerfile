@@ -4,7 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends file libxkbcomm
 WORKDIR /src
 COPY . .
 ARG PKG_VERSION
-RUN scripts/package.sh --version "${PKG_VERSION}" --outdir /dist appimage
+RUN scripts/build-appimage.sh "${PKG_VERSION}" /dist
 
 FROM scratch
 COPY --from=build /dist /

@@ -1,6 +1,6 @@
 name: build
 
-# Builds and tests retrobox-overlay (.deb, .rpm and AppImage, amd64 and arm64).
+# Builds and tests retrobox-overlay (an AppImage, for amd64 and arm64).
 # A push to main publishes the rolling "continuous" pre-release, versioned
 # X.Y.Z.<UTC timestamp> (above the last release, below the next one), so it
 # installs over the previous build. Real releases are manual: run this
@@ -49,10 +49,10 @@ jobs:
           elif [[ "${GITHUB_EVENT_NAME}" == push ]]; then
             version="$(bash .github/scripts/continuous-version.sh .)"
           else
-            version=""
+            version="" # build.sh gives it one
           fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          echo "Version: ${version:-<Cargo.toml>}"
+          echo "Version: ${version}"
 
   check:
     runs-on: ubuntu-24.04
@@ -67,37 +67,6 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
-
-  package:
-    needs: version
-    # Built in Debian 12 so the binary needs no newer glibc than Debian 12 /
-    # Ubuntu 24.04 / current Fedora have; the .rpm packs the same binary.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: amd64, runner: ubuntu-24.04 }
-          - { arch: arm64, runner: ubuntu-24.04-arm }
-    runs-on: ${{ matrix.runner }}
-    container: debian:bookworm
-    steps:
-      - run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl file git build-essential pkg-config libxkbcommon-dev
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: taiki-e/install-action@v2
-        with: { tool: "cargo-deb,cargo-generate-rpm" }
-      # The packaging lives in scripts/package.sh, so it can be run by hand too.
-      # An empty version (pull request) keeps the version of Cargo.toml.
-      - name: Build the packages
-        env:
-          VERSION_INPUT: ${{ needs.version.outputs.version }}
-        run: |
-          scripts/package.sh --version "${VERSION_INPUT}" --outdir dist deb
-          scripts/package.sh --version "${VERSION_INPUT}" --outdir dist rpm
-      - uses: actions/upload-artifact@v4
-        with: { name: "packages-${{ matrix.arch }}", path: dist/* }
 
   # The AppImage, made by build.sh in its own container as in any computer, and unpacked as retrobox-core has it
   appimage:
@@ -123,47 +92,11 @@ jobs:
             squashfs-root/bin/retrobox-overlay --version
             squashfs-root/bin/retrobox-inputd --help >/dev/null'
       - uses: actions/upload-artifact@v4
-        with: { name: "packages-appimage-${{ matrix.arch }}", path: dist/* }
-
-  smoke-deb:
-    needs: package
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        image: ["debian:bookworm", "debian:trixie", "ubuntu:24.04"]
-    container: ${{ matrix.image }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: packages-amd64, path: dist }
-      # retrobox-core and retrobox-emulationstation are not in the distro: only
-      # the binary and its shared libraries are checked here
-      - run: |
-          apt-get update && apt-get install -y libxkbcommon0
-          dpkg -i --force-depends dist/*.deb
-          retrobox-overlay --version
-          retrobox-overlay --help >/dev/null
-
-  smoke-rpm:
-    needs: package
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        fedora: ["42", "43", "44"]
-    container: fedora:${{ matrix.fedora }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: packages-amd64, path: dist }
-      - run: |
-          dnf install -y libxkbcommon
-          rpm -i --nodeps dist/*.rpm
-          retrobox-overlay --version
-          retrobox-overlay --help >/dev/null
+        with: { name: "appimage-${{ matrix.arch }}", path: dist/* }
 
   publish:
     if: github.event_name == 'push' || inputs.version != ''
-    needs: [version, check, package, smoke-deb, smoke-rpm, appimage]
+    needs: [version, check, appimage]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -176,8 +109,6 @@ jobs:
           sparse-checkout: .github/scripts
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
-      # Both modes regenerate SHA256SUMS (bare names), which the installer and
-      # retrobox-update verify.
       - name: Publish the continuous pre-release
         if: inputs.version == ''
         env:

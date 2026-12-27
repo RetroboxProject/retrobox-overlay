@@ -74,17 +74,11 @@ const CONDENSED: &str = "RetroboxCondensed-Regular.ttf";
 
 /// A font of retrobox-core (a static one, with its `-Bold` next to it): through the layered
 /// `share/` (so `~/.config/retrobox/fonts/` or `/etc/retrobox/fonts/` can replace it), else at
-/// the fixed paths the packages and `install.sh` link it at.
+/// the fixed path where `install.sh` links them.
 fn core_font(file: &str) -> Option<PathBuf> {
-    const FIXED: [&str; 2] = [
-        "/usr/share/retrobox/fonts",
-        "/usr/local/share/retrobox/fonts",
-    ];
     retrobox_input::paths::layered_file(&format!("fonts/{file}")).or_else(|| {
-        FIXED
-            .iter()
-            .map(|dir| Path::new(dir).join(file))
-            .find(|path| path.is_file())
+        let path = Path::new("/usr/local/share/retrobox/fonts").join(file);
+        path.is_file().then_some(path)
     })
 }
 
