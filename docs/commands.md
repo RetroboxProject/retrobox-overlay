@@ -7,7 +7,7 @@
 A notice at the top of the screen, over the game, that goes away by itself:
 
 ```bash
-retrobox-overlay --toast --title "Controller disconnected" --icon gamepad-2 --sound back
+retrobox-overlay --toast --title "Controller disconnected" --icon gamepad --sound back
 ```
 
 | | |

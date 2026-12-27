@@ -1,9 +1,7 @@
-//! The menu's icons: Remix Icon's outlined ("line") ones
-//! (<https://remixicon.com>, Apache License 2.0) and a few of Lucide's
-//! (<https://lucide.dev>, ISC license) redrawn in Remix Icon's manner (shapes
-//! instead of strokes, sharper corners), built into the binary and filled in
-//! the colour of the text next to them; see assets/icons/NOTICE for which is
-//! which and what was changed for the overlay.
+//! The menu's icons, retrostation's: Remix Icon's (<https://remixicon.com>,
+//! Apache License 2.0), filled where they can be but for the arrows, and the
+//! ones made for Retrobox. They are built into the binary and take the colour of the text
+//! next to them; see assets/icons/NOTICE for which is which.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -66,7 +64,6 @@ pub enum Icon {
     Volume1,
     Volume2,
     Power,
-    System,
     Download,
     Wifi,
     WifiHigh,
@@ -85,16 +82,23 @@ pub enum Icon {
     ArrowRightToLine,
     /// At the end of an entry that opens a page.
     Arrow,
+    /// Also the system menu's emblem when controllers are connected.
     Gamepad,
-    /// The system menu's emblem when controllers are connected.
-    Controller,
     /// The emblem on a Nintendo Switch: wider than the others (57×24).
     Switch,
 }
 
+/// An icon's name without its kind.
+fn bare(name: &str) -> &str {
+    let name = name.strip_prefix("retrobox-").unwrap_or(name);
+    name.strip_suffix("-fill")
+        .or_else(|| name.strip_suffix("-line"))
+        .unwrap_or(name)
+}
+
 impl Icon {
     /// Every icon (for `named`).
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 40] = [
         Self::Play,
         Self::Save,
         Self::History,
@@ -116,7 +120,6 @@ impl Icon {
         Self::Volume1,
         Self::Volume2,
         Self::Power,
-        Self::System,
         Self::Download,
         Self::Wifi,
         Self::WifiHigh,
@@ -135,18 +138,18 @@ impl Icon {
         Self::ArrowRightToLine,
         Self::Arrow,
         Self::Gamepad,
-        Self::Controller,
         Self::Switch,
     ];
 
-    /// The icon of `name`, its file's (`coffee`, `history-line`,
-    /// `signal-wifi-off-line`...), with or without a Remix Icon's `-line`:
+    /// The icon of `name`: its file's, or that without what says its kind
+    /// (`cup-fill` or `cup`, `retrobox-settings` or `settings`), which is
     /// what other programs ask for (see `retrobox-overlay --toast`).
     pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|icon| {
-            let own = icon.name();
-            own == name || own.strip_suffix("-line") == Some(name)
-        })
+        let find = |same: &dyn Fn(&str) -> bool| {
+            let mut icons = Self::ALL.into_iter();
+            icons.find(|icon| same(icon.name()))
+        };
+        find(&|own| own == name).or_else(|| find(&|own| bare(own) == bare(name)))
     }
 
     /// The icon's name.
@@ -208,51 +211,48 @@ impl Icon {
         }
     }
 
-    /// The icon's file: its name in its set (Remix Icon's or Lucide's; the
-    /// ones made for the overlay are named alike).
+    /// The icon's file, named as in retrostation.
     const fn file(self) -> (&'static str, &'static str) {
         match self {
-            Self::Play => icon!("play-large-line"),
-            Self::Save => icon!("save-line"),
+            Self::Play => icon!("play-large-fill"),
+            Self::Save => icon!("save-3-fill"),
             Self::History => icon!("history-line"),
-            Self::Eject => icon!("eject-line"),
-            Self::SkipForward => icon!("skip-forward-line"),
-            Self::SkipBack => icon!("skip-back-line"),
+            Self::Eject => icon!("eject-fill"),
+            Self::SkipForward => icon!("skip-forward-fill"),
+            Self::SkipBack => icon!("skip-back-fill"),
             Self::RotateCcw => icon!("reset-left-line"),
-            Self::RotateCw => icon!("reset-right-line"),
-            Self::Moon => icon!("moon-line"),
-            Self::Coffee => icon!("coffee"),
-            Self::Settings => icon!("settings"),
-            Self::LogOut => icon!("logout-box-r-line"),
-            Self::Disc => icon!("disc-3"),
-            Self::Info => icon!("information-line"),
-            Self::Timer => icon!("timer-line"),
+            Self::RotateCw => icon!("restart-line"),
+            Self::Moon => icon!("moon-fill"),
+            Self::Coffee => icon!("cup-fill"),
+            Self::Settings => icon!("retrobox-settings"),
+            Self::LogOut => icon!("retrobox-log-out"),
+            Self::Disc => icon!("album-fill"),
+            Self::Info => icon!("information-fill"),
+            Self::Timer => icon!("timer-fill"),
             Self::Check => icon!("check-line"),
-            Self::Sun => icon!("sun"),
-            Self::VolumeX => icon!("volume-mute-line"),
-            Self::Volume1 => icon!("volume-down-line"),
-            Self::Volume2 => icon!("volume-up-line"),
-            Self::Power => icon!("shut-down-line"),
-            Self::System => icon!("system"),
+            Self::Sun => icon!("sun-fill"),
+            Self::VolumeX => icon!("volume-mute-fill"),
+            Self::Volume1 => icon!("volume-down-fill"),
+            Self::Volume2 => icon!("volume-up-fill"),
+            Self::Power => icon!("retrobox-shut-down"),
             Self::Download => icon!("download-line"),
             Self::Wifi => icon!("signal-wifi-fill"),
-            Self::WifiHigh => icon!("signal-wifi-high-line"),
-            Self::WifiLow => icon!("signal-wifi-low-line"),
-            Self::WifiZero => icon!("signal-wifi-line"),
-            Self::WifiOff => icon!("signal-wifi-off-line"),
-            Self::EthernetPort => icon!("ethernet-port"),
+            Self::WifiHigh => icon!("retrobox-wifi-high"),
+            Self::WifiLow => icon!("retrobox-wifi-low"),
+            Self::WifiZero => icon!("retrobox-wifi-empty"),
+            Self::WifiOff => icon!("signal-wifi-off-fill"),
+            Self::EthernetPort => icon!("retrobox-ethernet"),
             Self::CornerDownLeft => icon!("corner-down-left-line"),
             Self::ArrowBigUp => icon!("arrow-up-line"),
             Self::ArrowBigUpDash => icon!("upload-line"),
-            Self::Delete => icon!("delete-back-2-line"),
+            Self::Delete => icon!("delete-back-2-fill"),
             Self::Space => icon!("space"),
             Self::X => icon!("close-line"),
             Self::ArrowLeft => icon!("arrow-left-line"),
             Self::ArrowRight => icon!("arrow-right-line"),
             Self::ArrowRightToLine => icon!("skip-right-line"),
             Self::Arrow => icon!("arrow"),
-            Self::Gamepad => icon!("gamepad-2"),
-            Self::Controller => icon!("gamepad-line"),
+            Self::Gamepad => icon!("retrobox-gamepad"),
             Self::Switch => icon!("switch"),
         }
     }
@@ -314,11 +314,11 @@ mod tests {
 
     #[test]
     fn icons_go_by_their_sets_names() {
-        assert_eq!(Icon::named("coffee"), Some(Icon::Coffee));
-        assert_eq!(Icon::named("history-line"), Some(Icon::History));
+        assert_eq!(Icon::named("cup-fill"), Some(Icon::Coffee));
+        assert_eq!(Icon::named("cup"), Some(Icon::Coffee));
         assert_eq!(Icon::named("history"), Some(Icon::History));
-        assert_eq!(Icon::named("coffee"), Some(Icon::Coffee));
-        assert_eq!(Icon::named("signal-wifi-fill"), Some(Icon::Wifi));
+        assert_eq!(Icon::named("information-line"), Some(Icon::Info));
+        assert_eq!(Icon::named("settings"), Some(Icon::Settings));
         assert_eq!(Icon::named("space"), Some(Icon::Space));
         assert_eq!(Icon::named("nope"), None);
         for icon in Icon::ALL {

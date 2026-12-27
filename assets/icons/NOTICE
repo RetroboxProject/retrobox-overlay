@@ -1,27 +1,24 @@
-The icons in this directory come from two sets, both changed here and there
-for the overlay, but for the battery's (EmulationStation's, below). Every one
-is a filled shape on a 24x24 grid, but where said.
+The icons are the ones of retrostation
+(https://github.com/RetroboxProject/retrostation, tools/icons) and, where it
+has none for something, others of the same set and version. Every one is a
+shape on a 24x24 grid, but where said, and takes the text's colour: filled
+when it can be, and the arrows as lines.
 
-Remix Icon 4.5.0 (https://remixicon.com), Copyright (c) 2017 Remix Design,
+Remix Icon 4.7.0 (https://remixicon.com), Copyright (c) 2017 Remix Design,
 Apache License 2.0 (LICENSE-remixicon): the files named after Remix Icon's
-own (*-line, space). As published, but for these:
+own (*-fill, *-line, space). As published, but for volume-down-fill: moved 3
+units left, its speaker where the other volume icons have theirs. The later
+versions have another license, with restrictions of use: this is the last one
+with the Apache License.
 
-  volume-down-line.svg       moved 3 units left, its speaker where the other
-                             volume icons have theirs
-  signal-wifi-low-line.svg   signal-wifi-line.svg, its lower part filled
-  signal-wifi-high-line.svg  signal-wifi-line.svg, most of it filled
-  download-line.svg          upload-line.svg with its arrow turned to point
-                             down, into the tray
+retrobox-wifi-*: signal-wifi-line of Remix Icon 4.5.0, and what Retrobox's
+author made from it.
 
-Lucide (https://lucide.dev), Copyright (c) Lucide Icons and Contributors, ISC
-license (LICENSE-lucide): coffee, disc-3, ethernet-port, gamepad-2,
-settings, sun. Changed to match Remix Icon:
-their strokes turned into shapes (outlines filled), with sharper corners (no
-rounding of their own, only the stroke's width rounding the outer side,
-flat line ends) and round dots; disc-3 redrawn as a filled disc with a wider
-hole; coffee with its handle lower and its steam longer and wavy; settings
-redrawn: a filled gear with eight thin teeth of straight lines and a wide
-round hole.
+retrobox-ethernet: changed from ethernet-port of Lucide (https://lucide.dev),
+Copyright (c) Lucide Icons and Contributors, ISC license (LICENSE-lucide).
+
+retrobox-gamepad, retrobox-log-out, retrobox-settings and retrobox-shut-down:
+drawn for retrostation.
 
 EmulationStation (https://github.com/batocera-linux/batocera-emulationstation,
 and RetroboxProject/retrostation, forked from it), Copyright (c) 2014 Alec
@@ -31,10 +28,6 @@ resources/battery (battery-charging is its incharge.svg), only cleaned up to
 take the text's colour. A 16x16 grid. retrobox-overlay and retrobox-greeter
 have the same ones. And arrow, its resources/arrow.svg on the 24x24 grid.
 
-Made for the overlay, in the same manner: system (the System page's entry),
-the gear of settings without its top tooth and with a wider hole, its ring
-opened at the top for the bar of a power symbol: the ring is the symbol's
-circle, as in the system menu of Ubuntu's Humanity icons.
-And switch (the system menu's emblem on a Nintendo Switch), the console
-with its controllers attached seen from the front, on a 57x24 grid: drawn
-over a sketch by Retrobox's author, made symmetric.
+Made for the overlay: switch (the system menu's emblem on a Nintendo Switch),
+the console with its controllers attached seen from the front, on a 57x24
+grid: drawn over a sketch by Retrobox's author, made symmetric.

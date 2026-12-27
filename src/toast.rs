@@ -10,8 +10,7 @@
 //! ```
 //!
 //! The icon is one of the overlay's, by name (its file's in assets/icons),
-//! with or without a Remix Icon's `-line` (`coffee`,
-//! `signal-wifi-off`...); the sound one of the menu's (`select`, the
+//! with or without its `-fill` or `-line` (`cup`, `signal-wifi-off`...); the sound one of the menu's (`select`, the
 //! default, `back`, `scroll`) or `none`. The texts are shown as given: the
 //! caller translates them. A preset is a toast the overlay writes itself:
 //! `break`, the break reminder (the input daemon asks for it, see
@@ -229,7 +228,7 @@ mod tests {
             "--text",
             "Two hours",
             "--icon",
-            "coffee",
+            "cup",
             "--sound",
             "none",
             "--seconds",
