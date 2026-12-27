@@ -23,9 +23,9 @@ const ICON: f32 = 1.2;
 /// The text's lines at most (the last one takes the rest).
 const MAX_LINES: usize = 3;
 /// The volume's card is narrower, relative to the screen's smaller side, and
-/// lower: its icon is an entry's, with a little more padding around it.
+/// its icon is an entry's, with the same padding on every side.
 const VOLUME_WIDTH: f32 = 0.4;
-const VOLUME_PAD_Y: f32 = 0.8;
+const VOLUME_PAD_Y: f32 = 1.0;
 /// Its bar's thickness, relative to the icon.
 const BAR_THICKNESS: f32 = 0.2;
 
