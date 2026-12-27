@@ -51,10 +51,14 @@ And, from EmulationStation, `es_settings.cfg` (language, sizes, clock, buttons, 
 ```bash
 cargo build --release          # target/release/retrobox-overlay and retrobox-inputd
 cargo test && cargo clippy     # what the CI checks
-scripts/package.sh             # .deb, .rpm and AppImage, in dist/
+./build.sh                     # the AppImage, in dist/, with Docker; or ./build.sh arm64
+scripts/package.sh deb         # or rpm
 ```
 
-It needs the development files of `libxkbcommon`; the packages, `cargo-deb` and `cargo-generate-rpm`.
+It needs the development files of `libxkbcommon`; the packages, `cargo-deb` and `cargo-generate-rpm`. `build.sh` needs
+nothing but Docker: it makes the AppImage in a container of Debian 12 ([`Dockerfile`](../Dockerfile)), as the workflow does,
+with what is in the folder, committed or not. What to install for it is in
+[the guide of Retrostation](https://github.com/RetroboxProject/retrostation/blob/master/docs/building.md).
 
 | | |
 |---|---|
