@@ -1,6 +1,6 @@
 //! Text with Retrobox's font (cosmic-text) drawn into tiny-skia pixmaps.
 //!
-//! Only the fonts the theme names (Retrobox's own, see `MenuTheme::with_retrobox_look`) and a
+//! Only the fonts the theme names (Retrobox's own, see `MenuTheme`) and a
 //! couple of common fallbacks are loaded
 //! (scanning every system font would cost a noticeable part of the start-up);
 //! the whole system set is used only when none of the fallbacks exists.
@@ -79,6 +79,10 @@ pub struct TextBox {
     pub align: Align,
 }
 
+/// How far under the middle of its box a text's baseline is, relative to the
+/// font's size: the capitals are in the middle, as retrostation puts them.
+const BASELINE: f32 = 0.39;
+
 /// How many shaped texts are kept (all of them are forgotten past that):
 /// more than a menu's worth, with the lines tried while fitting.
 const LAYOUTS_KEPT: usize = 2048;
@@ -123,7 +127,8 @@ pub struct Fonts {
     layouts: HashMap<LayoutKey, Buffer>,
     /// The widths already measured.
     widths: HashMap<LayoutKey, f32>,
-    families: HashMap<PathBuf, String>,
+    /// The family and the weight of each font file.
+    families: HashMap<PathBuf, (String, Weight)>,
     default_family: Option<String>,
     /// The families that have a bold face.
     bold_families: HashSet<String>,
@@ -137,12 +142,13 @@ fn fallback_fonts() -> Vec<PathBuf> {
 }
 
 /// The bold face next to a font file: `Name-Bold.ttf` for
-/// `Name-Regular.ttf` (or `Name.ttf`), if there is one.
+/// `Name-Regular.ttf` (or `Name-Medium.ttf`, `Name.ttf`), if there is one.
 fn bold_sibling(path: &Path) -> Option<PathBuf> {
     let stem = path.file_stem()?.to_str()?;
     let extension = path.extension()?.to_str()?;
     let base = stem
         .strip_suffix("-Regular")
+        .or_else(|| stem.strip_suffix("-Medium"))
         .or_else(|| stem.strip_suffix("Regular"))
         .unwrap_or(stem);
     ["-Bold", "Bold", "_Bold", "-Bd"]
@@ -151,14 +157,13 @@ fn bold_sibling(path: &Path) -> Option<PathBuf> {
         .find(|candidate| candidate != path && candidate.exists())
 }
 
-fn family_of(db: &fontdb::Database, path: &Path) -> Option<String> {
+fn family_of(db: &fontdb::Database, path: &Path) -> Option<(String, Weight)> {
     db.faces()
         .find(|face| match &face.source {
             Source::File(source) | Source::SharedFile(source, _) => source == path,
             Source::Binary(_) => false,
         })
-        .and_then(|face| face.families.first())
-        .map(|(name, _)| name.clone())
+        .and_then(|face| Some((face.families.first()?.0.clone(), face.weight)))
 }
 
 impl Fonts {
@@ -186,7 +191,7 @@ impl Fonts {
         let mut default_family = None;
         for path in fallback_fonts().iter().filter(|path| path.exists()) {
             if db.load_font_file(path).is_ok() && default_family.is_none() {
-                default_family = family_of(&db, path);
+                default_family = family_of(&db, path).map(|(family, _)| family);
                 if let Some(bold) = bold_sibling(path) {
                     db.load_font_file(bold).ok();
                 }
@@ -225,22 +230,21 @@ impl Fonts {
         }
     }
 
-    fn family(&self, font: &FontRef) -> Option<&String> {
+    fn family(&self, font: &FontRef) -> Option<(&String, Weight)> {
         self.families
             .get(&font.path)
-            .or(self.default_family.as_ref())
+            .map(|(family, weight)| (family, *weight))
+            .or_else(|| Some((self.default_family.as_ref()?, Weight::NORMAL)))
     }
 
     fn attrs<'a>(&'a self, font: &FontRef) -> Attrs<'a> {
-        let family = self
+        let (family, weight) = self
             .family(font)
-            .map_or(Family::SansSerif, |name| Family::Name(name.as_str()));
-        let attrs = Attrs::new().family(family);
-        if font.bold {
-            attrs.weight(Weight::BOLD)
-        } else {
-            attrs
-        }
+            .map_or((Family::SansSerif, Weight::NORMAL), |(name, weight)| {
+                (Family::Name(name.as_str()), weight)
+            });
+        let weight = if font.bold { Weight::BOLD } else { weight };
+        Attrs::new().family(family).weight(weight)
     }
 
     /// How far apart bold text without a bold face is drawn twice (0: it
@@ -248,7 +252,7 @@ impl Fonts {
     fn faux_bold(&self, font: &FontRef) -> f32 {
         let has_bold = self
             .family(font)
-            .is_some_and(|family| self.bold_families.contains(family));
+            .is_some_and(|(family, _)| self.bold_families.contains(family));
         if font.bold && !has_bold {
             (font.size / 24.0).max(1.0).round()
         } else {
@@ -353,38 +357,7 @@ impl Fonts {
         (smaller, "…".to_owned())
     }
 
-    /// Where the ink of `text` is, vertically, in the middle of a box
-    /// `height` high (as `draw` places it): the middle of its glyphs, to
-    /// line icons up with them (the line's own middle sits lower or higher,
-    /// depending on the font).
-    pub fn ink_middle(&mut self, font: &FontRef, text: &str, height: f32) -> Option<f32> {
-        let width = (self.measure(font, text).ceil() as u32).max(1) + 2;
-        let mut scratch = Pixmap::new(width, height.ceil().max(1.0) as u32)?;
-        self.draw(
-            &mut scratch,
-            font,
-            text,
-            TextBox {
-                x: 0.0,
-                y: 0.0,
-                width: width as f32,
-                height,
-                align: Align::Left,
-            },
-            Rgba(0xffff_ffff),
-        );
-        let inked: Vec<usize> = scratch
-            .pixels()
-            .chunks_exact(width as usize)
-            .enumerate()
-            .filter(|(_, row)| row.iter().any(|pixel| pixel.alpha() > 0x40))
-            .map(|(y, _)| y)
-            .collect();
-        let (first, last) = (*inked.first()?, *inked.last()?);
-        Some((first + last + 1) as f32 / 2.0)
-    }
-
-    /// Draw one line of text, vertically centred in the box and clipped to it.
+    /// Draw one line of text, its capitals centred vertically in the box, and clipped to it.
     pub fn draw(
         &mut self,
         pixmap: &mut Pixmap,
@@ -430,8 +403,10 @@ impl Fonts {
         let Some(buffer) = self.layouts.get_mut(&key) else {
             return;
         };
-        let line_height = buffer.metrics().line_height;
-        let top = area.y + (area.height - line_height) / 2.0;
+        let baseline = area.y + area.height / 2.0 + BASELINE * font.size;
+        let line_y = buffer.layout_runs().next().map_or(0.0, |run| run.line_y);
+        let top = (baseline - line_y).round() as i32;
+        let opacity = u16::from(color.0.to_be_bytes()[3]);
         let (left, upper) = (area.x.max(0.0) as i32, area.y.max(0.0) as i32);
         let right = ((area.x + area.width) as i32).min(pixmap.width() as i32);
         let lower = ((area.y + area.height) as i32).min(pixmap.height() as i32);
@@ -443,12 +418,13 @@ impl Fonts {
             &mut self.cache,
             color.to_text_color(),
             |x, y, w, h, glyph| {
-                let alpha = glyph.a();
+                // (the glyphs come without the colour's own opacity)
+                let alpha = (u16::from(glyph.a()) * opacity / 255) as u8;
                 if alpha == 0 {
                     return;
                 }
                 for py in y..y + h as i32 {
-                    let py = py + top as i32;
+                    let py = py + top;
                     if py < upper || py >= lower {
                         continue;
                     }

@@ -26,7 +26,7 @@ What the menu reads, in `$XDG_RUNTIME_DIR/retrobox`:
   each emulator allows.
 - `launch.json`: whether a game is starting or ending. The menu does not open then.
 
-And, from EmulationStation, `es_settings.cfg` (language, buttons, sounds), `es_input.cfg` (the controllers) and
+And, from EmulationStation, `es_settings.cfg` (language, sizes, clock, buttons, sounds), `es_input.cfg` (the controllers) and
 `/tmp/game.xml` (name and time played).
 
 ## Why it is made this way
@@ -38,6 +38,10 @@ And, from EmulationStation, `es_settings.cfg` (language, buttons, sounds), `es_i
   in a way that cannot be taken from them (`hidraw`), and see them.
 - **The volume** goes through `wpctl` or `pactl`; the **brightness**, through the kernel, logind or `brightnessctl`; and the
   **performance profiles** of a Switch, through NVIDIA's `nvpmodel`.
+- **It looks like a page of retrostation's menus** with es-theme-imago, dark and in its azure blue, and follows its settings:
+  the size of the menus, the dpi, the 12 or 24 hours, the seconds and the icons of the buttons. The colours are in
+  `src/theme.rs`, and the sizes in `src/ui/metrics.rs`, which has the formulas of its `UiMetrics.h`: change both. The buttons
+  (`assets/help`) are copies of its `resources/help`.
 - The status line (`src/system/status.rs`, `src/ui/battery.rs`) is the same as the one of
   [retrobox-greeter](https://github.com/RetroboxProject/retrobox-greeter): change both.
 

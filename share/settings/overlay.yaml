@@ -14,12 +14,9 @@ groups:
       - {section: overlay, key: animation_ms, kind: integer, default: "150", limits: [0, 1000, 10, ms]}
       - {section: overlay, key: icons, kind: bool, default: "true"}
       - {section: overlay, key: take_keyboard, kind: choice, default: auto, choices: [auto, "yes", "no"]}
-      - {section: display, key: dpi, kind: integer, default: "237", limits: [0, 600, 1]}
   - id: overlay_clock
     settings:
       - {section: clock, key: enabled, kind: bool, default: "true"}
-      - {section: clock, key: seconds, kind: bool, default: "false"}
-      - {section: clock, key: small_format, kind: text}
   - id: overlay_status
     settings:
       - {section: status, key: battery_percent, kind: bool, default: "true"}
@@ -39,6 +36,3 @@ groups:
       - {section: osk, key: variant, kind: text}
       - {section: osk, key: model, kind: text}
       - {section: osk, key: options, kind: text}
-  - id: overlay_help
-    settings:
-      - {section: help, key: icons, kind: choice, default: nintendo, choices: [nintendo, xbox, playstation]}

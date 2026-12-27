@@ -1,49 +1,111 @@
-//! The help prompts' glyphs: each button as one solid shape (a disc with its letter or
-//! symbol cut out), in the style of a console's own: Nintendo's, Xbox's or PlayStation's.
-//! They are drawn from built-in SVGs (`assets/glyphs`, made by `scripts/gen_glyphs.py`) in
-//! the colour of the text next to them.
+//! The buttons in the help, as retrostation has them (its `ButtonGlyph` and
+//! `resources/help`, copied in `assets/help`): in the set that its option
+//! "BUTTON ICONS" names, or where the button is on the controller when that is
+//! left to the theme.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
 use resvg::usvg;
-use tiny_skia::{Pixmap, Transform};
+use tiny_skia::{Pixmap, PremultipliedColorU8, Transform};
 
 use crate::theme::Rgba;
-
-/// The glyphs drawn on a grid 24 high and wide.
-const GRID: f32 = 24.0;
 
 /// How many rendered glyphs are kept (all of them are forgotten past that).
 const RENDERS_KEPT: usize = 128;
 
-/// A glyph's set, shape, size and colour.
-type Key = (GlyphSet, Glyph, u32, u32);
+/// A glyph's file, height and colour.
+type Key = (&'static str, u32, u32);
 
 thread_local! {
-    static RENDERS: RefCell<HashMap<Key, Option<Pixmap>>> = RefCell::new(HashMap::new());
+    /// The glyphs already rendered.
+    static RENDERS: RefCell<HashMap<Key, Option<Pixmap>>> =
+        RefCell::new(HashMap::new());
 }
 
-/// Whose buttons the glyphs are (`[help] icons` of overlay.ini).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum GlyphSet {
-    #[default]
-    Nintendo,
-    Xbox,
-    PlayStation,
+/// The files of `assets/help`, by name, built in.
+macro_rules! files {
+    ($($name:literal,)*) => {
+        &[$(($name, include_str!(concat!("../../assets/help/", $name, ".svg"))),)*]
+    };
 }
 
-impl GlyphSet {
-    /// The set an overlay.ini value names (the SNES's face buttons are Nintendo's).
-    pub fn named(name: &str) -> Option<Self> {
-        match name.trim().to_ascii_lowercase().as_str() {
-            "nintendo" | "snes" => Some(Self::Nintendo),
-            "xbox" => Some(Self::Xbox),
-            "playstation" | "ps" | "sony" => Some(Self::PlayStation),
-            _ => None,
-        }
-    }
-}
+const FILES: &[(&str, &str)] = files![
+    "button_hotkey",
+    "button_l",
+    "button_lt",
+    "button_r",
+    "button_rt",
+    "button_start",
+    "buttons_east",
+    "buttons_north",
+    "buttons_south",
+    "buttons_west",
+    "dpad_leftright",
+    "arcade_6b/button_l",
+    "arcade_6b/button_r",
+    "arcade_6b/buttons_east",
+    "arcade_6b/buttons_north",
+    "arcade_6b/buttons_south",
+    "arcade_6b/buttons_west",
+    "arcade_8b/button_l",
+    "arcade_8b/button_lt",
+    "arcade_8b/button_r",
+    "arcade_8b/button_rt",
+    "arcade_8b/buttons_east",
+    "arcade_8b/buttons_north",
+    "arcade_8b/buttons_south",
+    "arcade_8b/buttons_west",
+    "playstation_color/button_hotkey",
+    "playstation_color/button_l",
+    "playstation_color/button_lt",
+    "playstation_color/button_r",
+    "playstation_color/button_rt",
+    "playstation_color/button_start",
+    "playstation_color/buttons_east",
+    "playstation_color/buttons_north",
+    "playstation_color/buttons_south",
+    "playstation_color/buttons_west",
+    "playstation_color/dpad_leftright",
+    "playstation_mono/button_hotkey",
+    "playstation_mono/button_l",
+    "playstation_mono/button_lt",
+    "playstation_mono/button_r",
+    "playstation_mono/button_rt",
+    "playstation_mono/button_start",
+    "playstation_mono/buttons_east",
+    "playstation_mono/buttons_north",
+    "playstation_mono/buttons_south",
+    "playstation_mono/buttons_west",
+    "playstation_mono/dpad_leftright",
+    "snes_color/buttons_east",
+    "snes_color/buttons_north",
+    "snes_color/buttons_south",
+    "snes_color/buttons_west",
+    "snes_mono/buttons_east",
+    "snes_mono/buttons_north",
+    "snes_mono/buttons_south",
+    "snes_mono/buttons_west",
+    "snes_usa_color/buttons_east",
+    "snes_usa_color/buttons_north",
+    "snes_usa_color/buttons_south",
+    "snes_usa_color/buttons_west",
+    "xbox_color/button_hotkey",
+    "xbox_color/buttons_east",
+    "xbox_color/buttons_north",
+    "xbox_color/buttons_south",
+    "xbox_color/buttons_west",
+    "xbox_mono/button_hotkey",
+    "xbox_mono/button_l",
+    "xbox_mono/button_lt",
+    "xbox_mono/button_r",
+    "xbox_mono/button_rt",
+    "xbox_mono/button_start",
+    "xbox_mono/buttons_east",
+    "xbox_mono/buttons_north",
+    "xbox_mono/buttons_south",
+    "xbox_mono/buttons_west",
+];
 
 /// A button, by where it is: a prompt does not care what the controller calls it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -56,56 +118,64 @@ pub enum Glyph {
     West,
     /// At the top: Nintendo's X.
     North,
-    UpDown,
     LeftRight,
+    L,
+    R,
+    L2,
+    R2,
+    Start,
+    Hotkey,
 }
 
 impl Glyph {
-    /// The glyph of an icon name of EmulationStation's help (`b` is its south button, which
-    /// Nintendo labels B; `up/down`, `left/right`).
-    pub fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "b" => Self::South,
-            "a" => Self::East,
-            "y" => Self::West,
-            "x" => Self::North,
-            "up/down" => Self::UpDown,
-            "left/right" => Self::LeftRight,
-            _ => return None,
-        })
-    }
-
-    const fn svg(self, set: GlyphSet) -> &'static str {
-        macro_rules! face {
-            ($set:literal, $name:literal) => {
-                include_str!(concat!("../../assets/glyphs/", $set, "/", $name, ".svg"))
-            };
-        }
-        match (set, self) {
-            (GlyphSet::Nintendo, Self::South) => face!("nintendo", "south"),
-            (GlyphSet::Nintendo, Self::East) => face!("nintendo", "east"),
-            (GlyphSet::Nintendo, Self::West) => face!("nintendo", "west"),
-            (GlyphSet::Nintendo, Self::North) => face!("nintendo", "north"),
-            (GlyphSet::Xbox, Self::South) => face!("xbox", "south"),
-            (GlyphSet::Xbox, Self::East) => face!("xbox", "east"),
-            (GlyphSet::Xbox, Self::West) => face!("xbox", "west"),
-            (GlyphSet::Xbox, Self::North) => face!("xbox", "north"),
-            (GlyphSet::PlayStation, Self::South) => face!("playstation", "south"),
-            (GlyphSet::PlayStation, Self::East) => face!("playstation", "east"),
-            (GlyphSet::PlayStation, Self::West) => face!("playstation", "west"),
-            (GlyphSet::PlayStation, Self::North) => face!("playstation", "north"),
-            (_, Self::UpDown) => face!("common", "dpad-updown"),
-            (_, Self::LeftRight) => face!("common", "dpad-leftright"),
+    /// The name of its files.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::South => "buttons_south",
+            Self::East => "buttons_east",
+            Self::West => "buttons_west",
+            Self::North => "buttons_north",
+            Self::LeftRight => "dpad_leftright",
+            Self::L => "button_l",
+            Self::R => "button_r",
+            Self::L2 => "button_lt",
+            Self::R2 => "button_rt",
+            Self::Start => "button_start",
+            Self::Hotkey => "button_hotkey",
         }
     }
 
-    /// The glyph as a square image `size` high in `color`.
-    pub fn render(self, set: GlyphSet, size: u32, color: Rgba) -> Option<Pixmap> {
-        let key = (set, self, size, color.0);
+    /// Its file in a set (`xbox_mono`, `snes_color`...; empty: none), and
+    /// whether it has its own colours. What a set in colour does not have is
+    /// in the plain one, and what none has, outside them.
+    fn file(self, set: &str) -> Option<(&'static (&'static str, &'static str), bool)> {
+        let find = |set: &str| {
+            let name = format!("{set}/{}", self.name());
+            let name = name.trim_start_matches('/');
+            FILES.iter().find(|file| file.0 == name)
+        };
+        let colored = set.ends_with("_color").then(|| find(set)).flatten();
+        if let Some(file) = colored {
+            return Some((file, true));
+        }
+        find(&set.replace("_color", "_mono"))
+            .or_else(|| find(""))
+            .map(|file| (file, false))
+    }
+
+    /// The glyph `height` high, in `color` unless it has its own.
+    pub fn render(self, set: &str, height: u32, color: Rgba) -> Option<Pixmap> {
+        let ((name, svg), colored) = self.file(set)?;
+        let color = if colored {
+            Rgba(0xffff_ff00 | (color.0 & 0xff))
+        } else {
+            color
+        };
+        let key = (*name, height, color.0);
         if let Some(rendered) = RENDERS.with_borrow(|renders| renders.get(&key).cloned()) {
             return rendered;
         }
-        let rendered = self.rasterize(set, size, color);
+        let rendered = draw(svg, height.max(1), color);
         RENDERS.with_borrow_mut(|renders| {
             if renders.len() >= RENDERS_KEPT {
                 renders.clear();
@@ -114,39 +184,18 @@ impl Glyph {
         });
         rendered
     }
-
-    fn rasterize(self, set: GlyphSet, size: u32, color: Rgba) -> Option<Pixmap> {
-        let [red, green, blue, alpha] = color.0.to_be_bytes();
-        let fill = format!(
-            "fill=\"#{red:02x}{green:02x}{blue:02x}\" fill-opacity=\"{:.3}\"",
-            f32::from(alpha) / 255.0
-        );
-        let svg = self.svg(set).replace("fill=\"currentColor\"", &fill);
-        let tree = usvg::Tree::from_str(&svg, &usvg::Options::default())
-            .inspect_err(|err| log::warn!("glyph {self:?}: {err}"))
-            .ok()?;
-        let mut pixmap = Pixmap::new(size.max(1), size.max(1))?;
-        let scale = size as f32 / GRID;
-        resvg::render(
-            &tree,
-            Transform::from_scale(scale, scale),
-            &mut pixmap.as_mut(),
-        );
-        Some(pixmap)
-    }
 }
 
-/// An SVG file at a height, its colours multiplied by `tint` (EmulationStation's colour
-/// shift): the on-screen keyboard's keys use the theme's own icons.
-pub fn draw_svg(path: &std::path::Path, height: u32, tint: Rgba) -> Option<Pixmap> {
-    let data = std::fs::read(path).ok()?;
-    let tree = usvg::Tree::from_data(&data, &usvg::Options::default())
-        .inspect_err(|err| log::warn!("help icon {}: {err}", path.display()))
+/// An SVG at a height, its colours multiplied by `tint` (EmulationStation's
+/// colour shift).
+fn draw(svg: &str, height: u32, tint: Rgba) -> Option<Pixmap> {
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default())
+        .inspect_err(|err| log::warn!("help glyph: {err}"))
         .ok()?;
     let size = tree.size();
     let scale = height as f32 / size.height();
     let width = (size.width() * scale).round().max(1.0) as u32;
-    let mut pixmap = Pixmap::new(width, height.max(1))?;
+    let mut pixmap = Pixmap::new(width, height)?;
     resvg::render(
         &tree,
         Transform::from_scale(scale, scale),
@@ -157,7 +206,7 @@ pub fn draw_svg(path: &std::path::Path, height: u32, tint: Rgba) -> Option<Pixma
     for pixel in pixmap.pixels_mut() {
         // premultiplied: every channel is scaled, the colours stay under
         // the alpha
-        if let Some(tinted) = tiny_skia::PremultipliedColorU8::from_rgba(
+        if let Some(tinted) = PremultipliedColorU8::from_rgba(
             multiply(multiply(pixel.red(), red), alpha),
             multiply(multiply(pixel.green(), green), alpha),
             multiply(multiply(pixel.blue(), blue), alpha),
@@ -173,41 +222,67 @@ pub fn draw_svg(path: &std::path::Path, height: u32, tint: Rgba) -> Option<Pixma
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 6] = [
+    const ALL: [Glyph; 11] = [
         Glyph::South,
         Glyph::East,
         Glyph::West,
         Glyph::North,
-        Glyph::UpDown,
         Glyph::LeftRight,
+        Glyph::L,
+        Glyph::R,
+        Glyph::L2,
+        Glyph::R2,
+        Glyph::Start,
+        Glyph::Hotkey,
     ];
 
     #[test]
-    fn every_glyph_of_every_set_is_a_disc_with_a_hole() {
-        for set in [GlyphSet::Nintendo, GlyphSet::Xbox, GlyphSet::PlayStation] {
+    fn every_file_renders_in_its_height() {
+        for (name, svg) in FILES {
+            let pixmap = draw(svg, 48, Rgba(0xffff_ffff)).unwrap();
+            assert!(pixmap.height() == 48 && pixmap.width() >= 40, "{name}");
+            let inked = pixmap.pixels().iter().any(|pixel| pixel.alpha() > 200);
+            assert!(inked, "{name}");
+        }
+    }
+
+    #[test]
+    fn every_glyph_is_in_every_set() {
+        for set in FILES.iter().filter_map(|file| file.0.split_once('/')) {
             for glyph in ALL {
-                let pixmap = glyph.render(set, 48, Rgba(0xff00_00ff)).unwrap();
-                let alpha = |x, y| pixmap.pixel(x, y).unwrap().alpha();
-                // the rim is solid, and something is cut out of the middle
-                assert!(alpha(24, 2) > 200, "{set:?} {glyph:?} has no rim");
-                let holes = (12..36)
-                    .flat_map(|y| (12..36).map(move |x| (x, y)))
-                    .filter(|&(x, y)| alpha(x, y) < 40)
-                    .count();
-                assert!(holes > 20, "{set:?} {glyph:?} has no hole");
-                // outside the disc nothing is drawn
-                assert_eq!(alpha(0, 0), 0, "{set:?} {glyph:?}");
+                assert!(glyph.file(set.0).is_some(), "{glyph:?} in {set:?}");
             }
         }
     }
 
     #[test]
-    fn es_names_are_positions() {
-        assert_eq!(Glyph::named("b"), Some(Glyph::South));
-        assert_eq!(Glyph::named("a"), Some(Glyph::East));
-        assert_eq!(Glyph::named("left/right"), Some(Glyph::LeftRight));
-        assert_eq!(Glyph::named("l"), None);
-        assert_eq!(GlyphSet::named("SNES"), Some(GlyphSet::Nintendo));
-        assert_eq!(GlyphSet::named("atari"), None);
+    fn a_glyph_comes_from_the_nearest_set() {
+        let file = |glyph: Glyph, set| {
+            let ((name, _), colored) = glyph.file(set).unwrap();
+            (*name, colored)
+        };
+        assert_eq!(file(Glyph::South, ""), ("buttons_south", false));
+        assert_eq!(
+            file(Glyph::South, "xbox_color"),
+            ("xbox_color/buttons_south", true)
+        );
+        assert_eq!(
+            file(Glyph::Start, "xbox_color"),
+            ("xbox_mono/button_start", false)
+        );
+        assert_eq!(file(Glyph::Start, "snes_mono"), ("button_start", false));
+        assert_eq!(file(Glyph::South, "unknown"), ("buttons_south", false));
+    }
+
+    #[test]
+    fn only_a_plain_glyph_takes_the_color() {
+        let reds = |set| {
+            let pixmap = Glyph::South.render(set, 48, Rgba(0xff00_00ff)).unwrap();
+            pixmap
+                .pixels()
+                .iter()
+                .all(|pixel| pixel.green() == 0 && pixel.blue() == 0)
+        };
+        assert!(reds("snes_mono") && !reds("snes_color"));
     }
 }

@@ -47,8 +47,7 @@ pub(super) fn card(content: &mut Content, display: &Display) -> Result<Option<Sh
     };
     content.take_keyboard = false;
     let screen = display.screen_size().unwrap_or(SCREEN);
-    let density = content.config.density(screen.1);
-    let card = ToastCard::new(&content.theme, screen, density, &mut content.fonts, &toast)
+    let card = ToastCard::new(&content.theme, screen, &mut content.fonts, &toast)
         .context("cannot draw the toast")?;
     Ok(Some(Shown {
         card,
@@ -132,7 +131,6 @@ impl State {
             let card = ToastCard::new(
                 &self.content.theme,
                 shown.screen,
-                self.content.config.density(shown.screen.1),
                 &mut self.content.fonts,
                 &shown.toast,
             );

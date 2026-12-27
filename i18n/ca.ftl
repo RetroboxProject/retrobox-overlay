@@ -24,9 +24,6 @@ menu-volume = Volum
 slot-label = Ranura { $number }
 slot-empty = Buida
 slot-date-format = %-d %b %Y · %H:%M
-# the clock in the status line (strftime, chrono), used unless overlay.ini sets its own
-clock-small-format = %H:%M
-clock-small-format-12h = %-I:%M %p
 # the disc line under the game's name (games of several discs)
 disc-status = Disc { $current } de { $count }
 disc-tray-open = safata oberta

@@ -24,9 +24,6 @@ menu-volume = Громкость
 slot-label = Слот { $number }
 slot-empty = Пусто
 slot-date-format = %-d %b %Y · %H:%M
-# the clock in the status line (strftime, chrono), used unless overlay.ini sets its own
-clock-small-format = %H:%M
-clock-small-format-12h = %-I:%M %p
 # the disc line under the game's name (games of several discs)
 disc-status = Диск { $current } из { $count }
 disc-tray-open = лоток открыт

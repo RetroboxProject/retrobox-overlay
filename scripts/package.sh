@@ -112,7 +112,8 @@ build_appimage() {
   install -m 644 "${SRC}/data/retrobox-inputd.service" "${root}/share/"
   install -m 644 "${SRC}/data/overlay.ini" "${root}/share/overlay.ini.example"
   install -m 644 "${SRC}/README.md" "${SRC}/LICENSE" "${root}/"
-  install -d "${root}/share/licenses/icons"
+  install -d "${root}/share/licenses/icons" "${root}/share/licenses/help"
+  install -m 644 "${SRC}/assets/help/NOTICE" "${root}/share/licenses/help/"
   install -m 644 "${SRC}/assets/icons/NOTICE" "${SRC}/assets/icons/LICENSE-remixicon" \
     "${SRC}/assets/icons/LICENSE-lucide" "${SRC}/assets/icons/LICENSE-emulationstation" \
     "${root}/share/licenses/icons/"

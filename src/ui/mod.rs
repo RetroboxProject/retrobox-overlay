@@ -5,6 +5,7 @@ pub mod battery;
 pub mod glyphs;
 pub mod icons;
 pub mod layout;
+pub mod metrics;
 pub mod osk;
 pub mod panel;
 pub mod power;

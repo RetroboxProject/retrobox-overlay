@@ -1,34 +1,26 @@
-//! The status line's clock: its format, with the seconds when asked for, and
-//! the AM/PM marker apart (it is drawn smaller).
+//! The status line's clock, as retrostation writes its own: in 12 or 24 hours,
+//! with the seconds or without them, and the AM/PM marker apart (it is drawn
+//! smaller).
 
-/// Whether a format already shows the seconds.
-fn has_seconds(format: &str) -> bool {
-    ["%S", "%T", "%X", "%r", "%+"]
-        .iter()
-        .any(|specifier| format.contains(specifier))
-}
+use chrono::{DateTime, TimeZone};
+use retrobox_input::es_settings::Interface;
 
-/// The format with the seconds after the minutes, unless it has them.
-pub fn with_seconds(format: &str) -> String {
-    if has_seconds(format) {
-        format.to_owned()
-    } else {
-        format.replacen("%M", "%M:%S", 1)
-    }
-}
-
-/// The format split into the time and the AM/PM marker (`%p` or `%P`), when
-/// it has one: what comes around the marker stays with the time.
-pub fn split_meridiem(format: &str) -> (String, Option<String>) {
-    let Some((at, marker)) = ["%p", "%P"]
-        .iter()
-        .filter_map(|marker| format.find(marker).map(|at| (at, *marker)))
-        .min_by_key(|(at, _)| *at)
-    else {
-        return (format.to_owned(), None);
+/// The time, and AM or PM on a 12-hour clock.
+pub fn texts<Zone: TimeZone>(
+    now: &DateTime<Zone>,
+    interface: &Interface,
+) -> (String, Option<String>)
+where
+    Zone::Offset: std::fmt::Display,
+{
+    let format = match (interface.clock_12h, interface.clock_seconds) {
+        (true, true) => "%I:%M:%S",
+        (true, false) => "%I:%M",
+        (false, true) => "%H:%M:%S",
+        (false, false) => "%H:%M",
     };
-    let time = format!("{}{}", &format[..at], &format[at + marker.len()..]);
-    (time.trim().to_owned(), Some(marker.to_owned()))
+    let marker = interface.clock_12h.then(|| now.format("%p").to_string());
+    (now.format(format).to_string(), marker)
 }
 
 #[cfg(test)]
@@ -36,23 +28,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_seconds_come_after_the_minutes() {
-        assert_eq!(with_seconds("%H:%M"), "%H:%M:%S");
-        assert_eq!(with_seconds("%-I:%M %p"), "%-I:%M:%S %p");
-        assert_eq!(with_seconds("%H:%M:%S"), "%H:%M:%S");
-        assert_eq!(with_seconds("%T"), "%T");
-    }
-
-    #[test]
-    fn the_marker_is_split_from_the_time() {
+    fn the_time_is_written_as_the_settings_say() {
+        let now = chrono::Utc
+            .with_ymd_and_hms(2026, 12, 27, 21, 5, 9)
+            .unwrap();
+        let of = |clock_12h, clock_seconds| {
+            let interface = Interface {
+                clock_12h,
+                clock_seconds,
+                ..Interface::default()
+            };
+            texts(&now, &interface)
+        };
+        assert_eq!(of(false, false), ("21:05".to_owned(), None));
+        assert_eq!(of(false, true), ("21:05:09".to_owned(), None));
+        assert_eq!(of(true, false), ("09:05".to_owned(), Some("PM".to_owned())));
         assert_eq!(
-            split_meridiem("%-I:%M %p"),
-            ("%-I:%M".to_owned(), Some("%p".to_owned()))
+            of(true, true),
+            ("09:05:09".to_owned(), Some("PM".to_owned()))
         );
-        assert_eq!(
-            split_meridiem("%p %-I:%M"),
-            ("%-I:%M".to_owned(), Some("%p".to_owned()))
-        );
-        assert_eq!(split_meridiem("%H:%M"), ("%H:%M".to_owned(), None));
     }
 }

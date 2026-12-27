@@ -1,10 +1,13 @@
-//! The look of the overlay's screens: Retrobox's own (dark, with a blue accent and
-//! Nunito), the same whatever theme EmulationStation uses. From EmulationStation it takes only
-//! its settings (`es_settings.cfg`): the language, the 12-hour clock and the buttons' layout.
+//! The look of the overlay's screens: es-theme-imago's, dark and with a blue accent, the same
+//! whatever theme EmulationStation uses. From EmulationStation it takes only its settings
+//! (`es_settings.cfg`): the language, the sizes, the clock and the buttons.
 
 use std::path::{Path, PathBuf};
 
-use retrobox_input::es_settings;
+use retrobox_input::es_settings::Interface;
+
+use crate::ui::glyphs::Glyph;
+use crate::ui::metrics::Metrics;
 
 /// A colour: `RRGGBBAA`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,23 +27,6 @@ impl Rgba {
         Self(u32::from_be_bytes([r, g, b, a]))
     }
 
-    /// `self` moved towards `other` by `amount` (0: self, 1: other), opacity
-    /// included.
-    pub fn mix(self, other: Self, amount: f32) -> Self {
-        let amount = amount.clamp(0.0, 1.0);
-        let (from, to) = (self.0.to_be_bytes(), other.0.to_be_bytes());
-        let channel = |index: usize| {
-            let (from, to) = (f32::from(from[index]), f32::from(to[index]));
-            (from + (to - from) * amount).round() as u8
-        };
-        Self(u32::from_be_bytes([
-            channel(0),
-            channel(1),
-            channel(2),
-            channel(3),
-        ]))
-    }
-
     /// The cosmic-text colour.
     pub fn to_text_color(self) -> cosmic_text::Color {
         let [r, g, b, a] = self.0.to_be_bytes();
@@ -48,206 +34,135 @@ impl Rgba {
     }
 }
 
-/// A font: file and sizes in pixels on the reference screen (0: the size follows the screen).
-#[derive(Debug, Clone, Default)]
-pub struct FontSpec {
-    pub path: PathBuf,
-    pub size: f32,
-    pub height: f32,
-    pub letter_height: f32,
-}
-
-/// A text element of the menu (title, rows, small text, footer).
+/// How the text of a kind of element is.
 #[derive(Debug, Clone)]
 pub struct TextStyle {
-    pub font: FontSpec,
+    /// The font's file.
+    pub font: PathBuf,
     pub color: Rgba,
-    pub selected_color: Rgba,
-    pub selector_color: Rgba,
-    pub separator_color: Rgba,
 }
 
-impl TextStyle {
-    const fn with_colors(color: u32, selected: u32, selector: u32, separator: u32) -> Self {
-        Self {
-            font: FontSpec {
-                path: PathBuf::new(),
-                size: 0.0,
-                height: 0.0,
-                letter_height: 0.0,
-            },
-            color: Rgba(color),
-            selected_color: Rgba(selected),
-            selector_color: Rgba(selector),
-            separator_color: Rgba(separator),
-        }
-    }
-}
-
-impl Default for TextStyle {
-    fn default() -> Self {
-        // ES's "Text" defaults
-        Self::with_colors(0x7777_77FF, 0xFFFF_FFFF, 0x8787_87FF, 0xC6C7_C6FF)
-    }
-}
-
-/// Where EmulationStation's help icons are: the on-screen keyboard's keys use some of them.
-pub fn es_help_icons() -> PathBuf {
-    retrobox_input::paths::frontend_resource("help")
-}
-
-/// Which buttons confirm and go back, by their names in EmulationStation's help (`b` is the
-/// south face button, `a` the east one).
-#[derive(Debug, Clone)]
-pub struct HelpTheme {
-    pub ok: String,
-    pub back: String,
-}
-
-impl Default for HelpTheme {
-    fn default() -> Self {
-        // what ES does with its default button settings
-        Self {
-            ok: "b".into(),
-            back: "a".into(),
-        }
-    }
-}
-
-/// Retrobox's own look: what every screen of the overlay is drawn with, whatever theme
-/// EmulationStation is using.
+/// The look of es-theme-imago's menus with its dark colours and its azure
+/// blue accent, as retrostation shows them over the whole screen.
 mod look {
     use super::Rgba;
 
-    /// The panel's background.
-    pub const BACKGROUND: Rgba = Rgba(0x1818_21FF);
-    pub const TEXT: Rgba = Rgba(0xF4F4_F6FF);
-    /// Secondary text: the help prompts, the disc line.
-    pub const TEXT_DIM: Rgba = Rgba(0xC9C9_D1FF);
-    /// The blue of the selection's border.
-    pub const ACCENT: Rgba = Rgba(0x1AD0_F0FF);
-    /// The same blue, lighter, for what is drawn on the dark background: the sliders' fill.
-    pub const ACCENT_LIGHT: Rgba = Rgba(0x3FD7_F5FF);
-    pub const SEPARATOR: Rgba = Rgba(0x2E2E_3AFF);
+    pub const PAGE: Rgba = Rgba(0x2929_31FF);
+    /// The bands of the title and the help.
+    pub const EDGE: Rgba = Rgba(0x1717_1FFF);
+    /// The names of the groups.
+    pub const GROUP: Rgba = Rgba(0x1D1D_25FF);
+    pub const TEXT: Rgba = Rgba(0xF2F2_F7FF);
+    /// Secondary text: the disc line, a notice's.
+    pub const TEXT_DIM: Rgba = Rgba(0xA0A0_ADFF);
+    pub const SEPARATOR: Rgba = Rgba(0xF2F2_F71E);
+    /// The line at the edge of a band.
+    pub const EDGE_LINE: Rgba = Rgba(0xF2F2_F740);
+    pub const ACCENT: Rgba = Rgba(0x1CC2_F8FF);
+    pub const ACCENT_TEXT: Rgba = Rgba(0x1111_18FF);
+    /// The status line and the help.
+    pub const STATUS: Rgba = Rgba(0xF0F0_F0FF);
+    pub const HELP: Rgba = Rgba(0xF0F0_F0F2);
 }
 
-/// The font of Retrobox's screens, retrobox-core's Nunito (a static Regular, with its
-/// `-Bold` next to it): through the layered `share/` (so `~/.config/retrobox/fonts/` or
-/// `/etc/retrobox/fonts/` can replace it), else at the fixed paths the packages and
-/// `install.sh` link it at. Empty when there is none: the fallbacks of [`Fonts`](crate::ui::text::Fonts)
-/// take over.
-pub fn retrobox_font() -> PathBuf {
-    const FILE: &str = "Nunito-Regular.ttf";
+/// Retrobox's interface font, retrobox-core's Nunito, and the companion of
+/// the help.
+const REGULAR: &str = "Nunito-Regular.ttf";
+const MEDIUM: &str = "Nunito-Medium.ttf";
+const CONDENSED: &str = "RetroboxCondensed-Regular.ttf";
+
+/// A font of retrobox-core (a static one, with its `-Bold` next to it): through the layered
+/// `share/` (so `~/.config/retrobox/fonts/` or `/etc/retrobox/fonts/` can replace it), else at
+/// the fixed paths the packages and `install.sh` link it at.
+fn core_font(file: &str) -> Option<PathBuf> {
     const FIXED: [&str; 2] = [
         "/usr/share/retrobox/fonts",
         "/usr/local/share/retrobox/fonts",
     ];
-    retrobox_input::paths::layered_file(&format!("fonts/{FILE}"))
-        .or_else(|| {
-            FIXED
-                .iter()
-                .map(|dir| Path::new(dir).join(FILE))
-                .find(|path| path.is_file())
-        })
-        .unwrap_or_default()
+    retrobox_input::paths::layered_file(&format!("fonts/{file}")).or_else(|| {
+        FIXED
+            .iter()
+            .map(|dir| Path::new(dir).join(file))
+            .find(|path| path.is_file())
+    })
 }
 
-/// The screen the sizes of a theme are given for: they are scaled to the real one.
-#[derive(Debug, Clone, Copy)]
-pub struct Screen {
-    pub height: u32,
-}
-
-impl Default for Screen {
-    fn default() -> Self {
-        Self { height: 1080 }
-    }
+/// Nunito. Empty when there is none: the fallbacks of
+/// [`Fonts`](crate::ui::text::Fonts) take over.
+pub fn retrobox_font() -> PathBuf {
+    core_font(REGULAR).unwrap_or_default()
 }
 
 /// What every screen of the overlay is drawn with.
 #[derive(Debug, Clone)]
 pub struct MenuTheme {
-    pub screen: Screen,
-    pub language: String,
-    pub invert_buttons: bool,
-    pub clock12h: bool,
+    /// EmulationStation's settings that count here.
+    pub interface: Interface,
     pub background: Rgba,
-    /// What the sliders are filled with.
+    /// The bands of the title and the help, and the line at their edge.
+    pub edge: Rgba,
+    pub edge_line: Rgba,
+    /// The selected entry, and the text on it.
     pub accent: Rgba,
-    pub title: TextStyle,
+    pub accent_text: Rgba,
+    pub separator: Rgba,
     pub text: TextStyle,
     pub text_small: TextStyle,
-    pub footer: TextStyle,
-    pub help: HelpTheme,
+    /// The names of the groups of entries, and the band they are on.
+    pub group: TextStyle,
+    pub group_band: Rgba,
+    pub status: TextStyle,
+    pub help: TextStyle,
 }
 
 impl Default for MenuTheme {
     fn default() -> Self {
-        Self {
-            screen: Screen::default(),
-            language: String::new(),
-            invert_buttons: false,
-            clock12h: false,
-            background: look::BACKGROUND,
-            accent: look::ACCENT_LIGHT,
-            title: TextStyle::with_colors(0x5555_55FF, 0x5555_55FF, 0x5555_55FF, 0xFFFF_FFFF),
-            text: TextStyle::default(),
-            text_small: TextStyle::default(),
-            footer: TextStyle::with_colors(0xC6C6_C6FF, 0xC6C6_C6FF, 0xC6C6_C6FF, 0xFFFF_FFFF),
-            help: HelpTheme::default(),
-        }
+        Self::new(Interface::default())
     }
 }
 
 impl MenuTheme {
-    /// The overlay's theme: Retrobox's look, with the language, the 12-hour clock and the
-    /// buttons' layout of EmulationStation's settings.
+    /// The overlay's theme, with EmulationStation's settings.
     pub fn load() -> Self {
-        Self::from_settings(
-            es_settings::language(),
-            es_settings::clock12h(),
-            es_settings::invert_buttons(),
-        )
+        Self::new(Interface::load())
     }
 
-    fn from_settings(language: String, clock12h: bool, invert_buttons: bool) -> Self {
-        let mut theme = Self {
-            language,
-            invert_buttons,
-            clock12h,
-            ..Self::default()
-        };
-        // the buttons ES confirms and goes back with (its `InputConfig::AssignActionButtons`)
-        let (ok, back) = if invert_buttons {
-            ("a", "b")
-        } else {
-            ("b", "a")
-        };
-        theme.help.ok = ok.into();
-        theme.help.back = back.into();
-        theme.with_retrobox_look()
-    }
-
-    /// The same theme in Retrobox's look: dark, with a blue accent and Nunito.
-    #[must_use]
-    pub fn with_retrobox_look(mut self) -> Self {
-        let font = FontSpec {
-            path: retrobox_font(),
-            ..FontSpec::default()
-        };
-        let style = |color: Rgba| TextStyle {
-            font: font.clone(),
+    fn new(interface: Interface) -> Self {
+        let regular = retrobox_font();
+        let style = |file: &str, color| TextStyle {
+            font: core_font(file).unwrap_or_else(|| regular.clone()),
             color,
-            selected_color: look::TEXT,
-            selector_color: look::ACCENT,
-            separator_color: look::SEPARATOR,
         };
-        self.background = look::BACKGROUND;
-        self.title = style(look::TEXT);
-        self.text = style(look::TEXT);
-        self.text_small = style(look::TEXT_DIM);
-        self.footer = style(look::TEXT_DIM);
-        self
+        Self {
+            interface,
+            background: look::PAGE,
+            edge: look::EDGE,
+            edge_line: look::EDGE_LINE,
+            accent: look::ACCENT,
+            accent_text: look::ACCENT_TEXT,
+            separator: look::SEPARATOR,
+            text: style(MEDIUM, look::TEXT),
+            text_small: style(REGULAR, look::TEXT_DIM),
+            group: style(MEDIUM, look::ACCENT),
+            group_band: look::GROUP,
+            status: style(REGULAR, look::STATUS),
+            help: style(CONDENSED, look::HELP),
+        }
+    }
+
+    /// The buttons ES confirms and goes back with (its
+    /// `InputConfig::AssignActionButtons`).
+    pub const fn ok_and_back(&self) -> (Glyph, Glyph) {
+        if self.interface.invert_buttons {
+            (Glyph::East, Glyph::South)
+        } else {
+            (Glyph::South, Glyph::East)
+        }
+    }
+
+    /// The sizes on a screen (width, height).
+    pub fn metrics(&self, screen: (u32, u32)) -> Metrics {
+        Metrics::new(screen, &self.interface)
     }
 }
 
@@ -256,38 +171,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mixes_colours() {
-        assert_eq!(
-            Rgba(0x0000_00FF).mix(Rgba(0xFF80_40FF), 0.5),
-            Rgba(0x8040_20FF)
-        );
-    }
-
-    #[test]
-    fn the_look_is_retrobox_s_and_the_settings_are_es_s() {
-        let theme = MenuTheme::from_settings("es_ES".into(), true, true);
-        assert_eq!(theme.background, look::BACKGROUND);
-        assert_eq!(theme.text.color, look::TEXT);
-        assert_eq!(theme.text.selector_color, look::ACCENT);
-        assert!(
-            theme.text.font.size.abs() < f32::EPSILON,
-            "sizes follow the screen"
-        );
-        assert_eq!(theme.language, "es_ES");
-        assert!(theme.clock12h && theme.invert_buttons);
-        assert_eq!(
-            (theme.help.ok.as_str(), theme.help.back.as_str()),
-            ("a", "b")
-        );
-    }
-
-    #[test]
-    fn the_buttons_have_ess_default_layout() {
-        let theme = MenuTheme::from_settings(String::new(), false, false);
-        assert!(theme.language.is_empty() && !theme.clock12h && !theme.invert_buttons);
-        assert_eq!(
-            (theme.help.ok.as_str(), theme.help.back.as_str()),
-            ("b", "a")
-        );
+    fn the_buttons_are_es_s() {
+        let mut theme = MenuTheme::default();
+        assert_eq!(theme.ok_and_back(), (Glyph::South, Glyph::East));
+        theme.interface.invert_buttons = true;
+        assert_eq!(theme.ok_and_back(), (Glyph::East, Glyph::South));
     }
 }

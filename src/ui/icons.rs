@@ -83,6 +83,8 @@ pub enum Icon {
     ArrowLeft,
     ArrowRight,
     ArrowRightToLine,
+    /// At the end of an entry that opens a page.
+    Arrow,
     Gamepad,
     /// The system menu's emblem when controllers are connected.
     Controller,
@@ -92,7 +94,7 @@ pub enum Icon {
 
 impl Icon {
     /// Every icon (for `named`).
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 42] = [
         Self::Play,
         Self::Save,
         Self::History,
@@ -131,6 +133,7 @@ impl Icon {
         Self::ArrowLeft,
         Self::ArrowRight,
         Self::ArrowRightToLine,
+        Self::Arrow,
         Self::Gamepad,
         Self::Controller,
         Self::Switch,
@@ -247,6 +250,7 @@ impl Icon {
             Self::ArrowLeft => icon!("arrow-left-line"),
             Self::ArrowRight => icon!("arrow-right-line"),
             Self::ArrowRightToLine => icon!("skip-right-line"),
+            Self::Arrow => icon!("arrow"),
             Self::Gamepad => icon!("gamepad-2"),
             Self::Controller => icon!("gamepad-line"),
             Self::Switch => icon!("switch"),

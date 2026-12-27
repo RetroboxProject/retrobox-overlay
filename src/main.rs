@@ -316,7 +316,7 @@ fn show_toast(
     toast_for: impl FnOnce(&Translator) -> Result<toast::Toast>,
 ) -> Result<()> {
     let theme = MenuTheme::load();
-    let language = i18n::preferred_language(&theme.language);
+    let language = i18n::preferred_language(&theme.interface.language);
     let translator = Translator::new(&language);
     let toast = toast_for(&translator)?;
     let fonts = theme_fonts(&theme, &language);
@@ -330,7 +330,6 @@ fn show_toast(
         power: Vec::new(),
         power_options: PowerOptions::None,
         performance: None,
-        locale: translator.locale(),
         pads: Vec::new(),
         new_pads: None,
         emulator: Emulator::none(),
@@ -338,7 +337,6 @@ fn show_toast(
         play: None,
         translator,
         launched: std::time::Instant::now(),
-        small_clock: String::new(),
         battery_percent: false,
         take_keyboard: false,
         osk: false,
@@ -439,7 +437,6 @@ fn run(
         return Ok(());
     };
 
-    let small_clock = small_clock_format(&config, &translator, theme.clock12h);
     // the keyboard types on the game's window: it must keep the focus
     let (battery_percent, take_keyboard) = (
         config.system.battery_percent,
@@ -449,7 +446,7 @@ fn run(
     let new_pads = open_pads_later(
         session.as_ref(),
         extra_pads,
-        theme.invert_buttons,
+        theme.interface.invert_buttons,
         osk,
         launched,
     );
@@ -465,7 +462,6 @@ fn run(
         power,
         power_options,
         performance,
-        locale: translator.locale(),
         pads: Vec::new(),
         new_pads: Some(new_pads),
         emulator,
@@ -473,7 +469,6 @@ fn run(
         play,
         translator,
         launched,
-        small_clock,
         battery_percent,
         take_keyboard,
         osk,
@@ -635,30 +630,8 @@ fn open_overlay() {
 
 /// The theme's menu fonts, then the fallbacks for the language.
 fn theme_fonts(theme: &MenuTheme, language: &str) -> Fonts {
-    let paths: Vec<PathBuf> = [&theme.title, &theme.text, &theme.text_small]
-        .iter()
-        .map(|style| style.font.path.clone())
-        .collect();
-    Fonts::new(paths.iter().map(PathBuf::as_path), language)
-}
-
-/// The small clock's format (the status line's time).
-fn small_clock_format(config: &Config, translator: &Translator, clock12h: bool) -> String {
-    let key = if clock12h {
-        "clock-small-format-12h"
-    } else {
-        "clock-small-format"
-    };
-    let format = config
-        .clock
-        .small_format
-        .clone()
-        .unwrap_or_else(|| translator.text(key));
-    if config.clock.seconds {
-        clock::with_seconds(&format)
-    } else {
-        format
-    }
+    let styles = [&theme.text, &theme.text_small, &theme.help];
+    Fonts::new(styles.map(|style| style.font.as_path()), language)
 }
 
 /// What the System page offers besides the power options (nothing over
@@ -715,7 +688,7 @@ fn menus(
 fn look() -> (MenuTheme, Config, String, Translator) {
     let theme = MenuTheme::load();
     let config = Config::load(&paths::config_dirs());
-    let language = i18n::preferred_language(&theme.language);
+    let language = i18n::preferred_language(&theme.interface.language);
     let translator = Translator::new(&language);
     (theme, config, language, translator)
 }

@@ -50,10 +50,11 @@ Home without holding it goes to the first screen of Retrobox.
 
 ## Settings
 
-They are in `retrobox --settings`, or in `~/.config/retrobox/overlay.ini`: the side of the menu, its size, its sounds, the
-clock, the reminder... [`data/overlay.ini`](data/overlay.ini) has all of them, explained.
+They are in `retrobox --settings`, or in `~/.config/retrobox/overlay.ini`: the side of the menu, its sounds, the
+reminder... [`data/overlay.ini`](data/overlay.ini) has all of them, explained.
 
-The language, the 12-hour clock and which button chooses are the ones of Retrobox. It is in English, Spanish, Catalan,
+The language, the size of the menus, the clock (12 or 24 hours, the seconds), which button chooses and the icons of the
+buttons are the ones of Retrobox, in its user interface settings. It is in English, Spanish, Catalan,
 Galician, Basque, Portuguese, French, Italian, German, Dutch, Polish and Russian.
 
 ## What it needs
@@ -70,6 +71,7 @@ Galician, Basque, Portuguese, French, Italian, German, Dutch, Polish and Russian
 ## License and credits
 
 GPL-3.0-only, see [LICENSE](LICENSE). The icons are of [Remix Icon](https://remixicon.com),
-[Lucide](https://lucide.dev) and EmulationStation ([which is which](assets/icons/NOTICE)), and the sounds of the
+[Lucide](https://lucide.dev) and EmulationStation ([which is which](assets/icons/NOTICE)), the ones of the buttons, of
+[retrostation](https://github.com/RetroboxProject/retrostation) ([notice](assets/help/NOTICE)), and the sounds of the
 [iconic-es-de](https://github.com/Siddy212/iconic-es-de) theme, by Siddy212. The screenshots use pictures of the
 [libretro thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails).

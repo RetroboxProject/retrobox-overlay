@@ -6,10 +6,7 @@
 use cosmic_text::Align;
 use tiny_skia::Pixmap;
 
-use super::panel::{
-    DISABLED_ALPHA, Element, FONT_SIZE_MEDIUM, FONT_SIZE_SMALL, TRACK_ALPHA, draw_icon, fill_path,
-    rounded_rect,
-};
+use super::panel::{DISABLED_ALPHA, Element, TRACK_ALPHA, draw_icon, fill_path, rounded_rect};
 use super::text::{Fonts, TextBox};
 use crate::theme::{MenuTheme, Rgba};
 use crate::toast::Toast;
@@ -42,20 +39,15 @@ impl ToastCard {
     pub fn new(
         theme: &MenuTheme,
         screen: (u32, u32),
-        density: f32,
         fonts: &mut Fonts,
         toast: &Toast,
     ) -> Option<Self> {
-        let (width, height) = (screen.0 as f32, screen.1 as f32);
-        let scale = if theme.screen.height > 0 {
-            height / theme.screen.height as f32
-        } else {
-            1.0
-        } * density;
-        let base = width.min(height) * density;
-        let mut title = Element::new(&theme.title, scale, base * FONT_SIZE_MEDIUM);
+        let metrics = theme.metrics(screen);
+        let width = metrics.width;
+        let base = metrics.shorter() * metrics.scale;
+        let mut title = Element::new(&theme.text, metrics.text());
         title.font = title.font.bold();
-        let text = Element::new(&theme.text_small, scale, base * FONT_SIZE_SMALL);
+        let text = Element::new(&theme.text_small, metrics.notice());
 
         // the padding at the sides, and the thinner one above and below
         let pad = (text.letter_height * 1.1).round();
@@ -64,8 +56,8 @@ impl ToastCard {
         if let Some(level) = toast.level {
             let card_width = (base * VOLUME_WIDTH).min(width * MAX_WIDTH).round();
             let card_height = (pad_y * 2.0 + icon).round();
-            let mut pixmap = card(theme, card_width, card_height, pad)?;
-            let color = title.style.color;
+            let mut pixmap = card(theme, (card_width, card_height), metrics.radius())?;
+            let color = title.color;
             draw_icon(&mut pixmap, toast.icon, icon, (pad, pad_y), color);
             let bar = Bar {
                 left: pad * 2.0 + icon,
@@ -90,8 +82,8 @@ impl ToastCard {
         let text_height = title.font.line_height + text.font.line_height * lines.len() as f32;
         let card_height = (pad_y * 2.0 + text_height.max(icon)).round();
 
-        let mut pixmap = card(theme, card_width, card_height, pad)?;
-        let icon_color = title.style.color;
+        let mut pixmap = card(theme, (card_width, card_height), metrics.radius())?;
+        let icon_color = title.color;
         draw_icon(
             &mut pixmap,
             toast.icon,
@@ -115,7 +107,7 @@ impl ToastCard {
             &title_font,
             &title_text,
             row(y, title.font.line_height),
-            title.style.color,
+            title.color,
         );
         y += title.font.line_height;
         for line in &lines {
@@ -124,7 +116,7 @@ impl ToastCard {
                 &text.font,
                 line,
                 row(y, text.font.line_height),
-                text.style.color,
+                text.color,
             );
             y += text.font.line_height;
         }
@@ -140,9 +132,9 @@ impl ToastCard {
 }
 
 /// The card's background: the menu's, with rounded corners.
-fn card(theme: &MenuTheme, width: f32, height: f32, pad: f32) -> Option<Pixmap> {
+fn card(theme: &MenuTheme, (width, height): (f32, f32), radius: f32) -> Option<Pixmap> {
     let mut pixmap = Pixmap::new(width as u32, height as u32)?;
-    let path = rounded_rect(0.0, 0.0, width, height, pad * 0.6)?;
+    let path = rounded_rect(0.0, 0.0, width, height, radius)?;
     fill_path(&mut pixmap, &path, theme.background);
     Some(pixmap)
 }

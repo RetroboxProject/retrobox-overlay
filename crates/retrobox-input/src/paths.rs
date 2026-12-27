@@ -104,35 +104,6 @@ fn components_dirs() -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// A component's root: the one installed from its tarball (in one of the
-/// component directories), else the one its package installed
-/// (`$XDG_DATA_DIRS/retrobox/components/<name>`).
-pub fn component_root(name: &str) -> Option<PathBuf> {
-    let data_dirs = env::var_os("XDG_DATA_DIRS")
-        .filter(|dirs| !dirs.is_empty())
-        .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
-    components_dirs()
-        .into_iter()
-        .chain(env::split_paths(&data_dirs).map(|dir| dir.join("retrobox").join("components")))
-        .map(|dir| dir.join(name))
-        .find(|root| root.join("component.ini").is_file())
-}
-
-/// EmulationStation's directory (its `resources/` are the overlay's
-/// fallback icons, font and keyboard): `RETROBOX_FRONTEND_DIR`, else the
-/// `emulationstation` component's, else the install's `frontend/`.
-pub fn frontend_dir() -> PathBuf {
-    env_path("RETROBOX_FRONTEND_DIR")
-        .or_else(|| component_root("emulationstation"))
-        .or_else(|| root_dir().map(|root| root.join("frontend")))
-        .unwrap_or_else(|| PathBuf::from(PACKAGED_ROOT).join("frontend"))
-}
-
-/// A file of EmulationStation's `resources/`.
-pub fn frontend_resource(path: &str) -> PathBuf {
-    frontend_dir().join("resources").join(path)
-}
-
 /// A Retrobox command: from the install's `bin/` (`RETROBOX_ROOTDIR`, else
 /// the packages' `/opt/retrobox`), else from a component installed from its
 /// tarball, else from `$PATH`.

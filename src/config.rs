@@ -10,20 +10,9 @@
 //!
 //! [clock]
 //! enabled = true
-//! seconds = false         ; show the seconds
-//! small_format = %H:%M    ; strftime; the status line's clock
 //!
 //! [status]
 //! battery_percent = true  ; the battery's percentage next to its icon
-//!
-//! [help]
-//! icons = nintendo       ; whose buttons the help shows: nintendo (or snes) | xbox |
-//!                         ; playstation
-//!
-//! [display]
-//! dpi = 237               ; the screen's pixels per inch, for the size of the
-//!                         ; menu: 237 is the Nintendo Switch's; 0: it follows
-//!                         ; the screen's height
 //!
 //! [system]
 //! standby = true          ; offer to sleep (the power options)
@@ -50,6 +39,9 @@
 //!                         ; changes it; saved here when the keyboard closes)
 //! position = bottom       ; bottom | top (R3 flips it; saved here too)
 //! ```
+//!
+//! The sizes, the clock's format and the buttons in the help are
+//! EmulationStation's (see `es_settings::Interface`).
 
 use std::path::Path;
 
@@ -57,20 +49,15 @@ use anyhow::{Context as _, Result};
 
 use ini::Ini;
 
-use crate::ui::glyphs::GlyphSet;
-
 pub const FILE_NAME: &str = "overlay.ini";
 
-/// How long the hotkey is held to open the overlay, by default and at most:
-/// shorter would catch the hotkey's own combinations, longer feels broken.
-/// The rows' height, in lines of text (more for fingers).
-/// The density the sizes of the menu are given for, at 720 pixels of height. A
-/// screen of 237 pixels per inch (the Nintendo Switch's) gets them 1.5 times
-/// larger: rows of about 8.5 mm, enough for a finger.
-const REFERENCE_DPI: f32 = 158.0;
-const REFERENCE_HEIGHT: f32 = 720.0;
-const MIN_DPI: f32 = 72.0;
-const MAX_DPI: f32 = 600.0;
+/// What was here and is taken from EmulationStation's settings now.
+const ES_KEYS: [(&str, &str); 4] = [
+    ("clock", "seconds"),
+    ("clock", "small_format"),
+    ("display", "dpi"),
+    ("help", "icons"),
+];
 /// The menu's sounds' volume, in percent, by default.
 const SOUND_VOLUME: u8 = 50;
 
@@ -82,30 +69,16 @@ pub enum Side {
 }
 
 #[derive(Debug, Clone)]
-pub struct ClockConfig {
-    pub enabled: bool,
-    /// The status line's clock format (None: the language's default, see
-    /// `i18n`).
-    pub small_format: Option<String>,
-    /// Whether the clock shows the seconds.
-    pub seconds: bool,
-}
-
-#[derive(Debug, Clone)]
 pub struct Config {
     pub side: Side,
     pub dim: f32,
     pub take_keyboard: TakeKeyboard,
     pub icons: bool,
     pub animation_ms: u64,
-    pub clock: ClockConfig,
+    /// Whether the status line has the time.
+    pub clock: bool,
     pub system: SystemConfig,
     pub osk: OskConfig,
-    /// The screen's pixels per inch (0: the menu's size follows the screen's
-    /// height).
-    pub dpi: f32,
-    /// Whose buttons the help prompts show.
-    pub glyphs: GlyphSet,
     /// The volume of the menu's sounds, in percent (0: none).
     pub sound_volume: u8,
     /// Whether the volume keys show a toast of the volume.
@@ -228,19 +201,13 @@ impl Default for Config {
             take_keyboard: TakeKeyboard::Auto,
             icons: true,
             animation_ms: 150,
-            clock: ClockConfig {
-                enabled: true,
-                small_format: None,
-                seconds: false,
-            },
+            clock: true,
             osk: OskConfig::default(),
             system: SystemConfig {
                 battery_percent: true,
                 standby: true,
                 performance: true,
             },
-            dpi: 237.0,
-            glyphs: GlyphSet::default(),
             sound_volume: SOUND_VOLUME,
             volume_toast: false,
         }
@@ -255,35 +222,7 @@ fn is_off(value: &str) -> bool {
     )
 }
 
-/// The `[display]` section's `dpi`: 0 when there is none to apply, else
-/// within what a screen can be.
-fn dpi_of(ini: &Ini) -> Option<f32> {
-    let dpi = ini
-        .section(Some("display"))?
-        .get("dpi")?
-        .trim()
-        .parse::<f32>()
-        .ok()?;
-    Some(if dpi > 0.0 {
-        dpi.clamp(MIN_DPI, MAX_DPI)
-    } else {
-        0.0
-    })
-}
-
 impl Config {
-    /// How much the sizes of the menu are scaled on a screen `height` pixels
-    /// tall: they are in millimetres on the reference screen (the Switch's), so
-    /// a denser screen gets more pixels for the same size. With no `dpi` they
-    /// follow the height instead.
-    pub fn density(&self, height: u32) -> f32 {
-        if self.dpi > 0.0 && height > 0 {
-            self.dpi * REFERENCE_HEIGHT / (REFERENCE_DPI * height as f32)
-        } else {
-            1.0
-        }
-    }
-
     /// Read `overlay.ini` from each directory in turn, later ones winning.
     pub fn load<P: AsRef<Path>>(dirs: &[P]) -> Self {
         let mut config = Self::default();
@@ -331,16 +270,18 @@ impl Config {
                 self.animation_ms = ms;
             }
         }
-        if let Some(section) = ini.section(Some("clock")) {
-            let clock = &mut self.clock;
-            if let Some(enabled) = section.get("enabled") {
-                clock.enabled = !is_off(enabled);
-            }
-            if let Some(seconds) = section.get("seconds") {
-                clock.seconds = !is_off(seconds);
-            }
-            if let Some(format) = section.get("small_format").filter(|f| !f.trim().is_empty()) {
-                clock.small_format = Some(format.trim().to_owned());
+        if let Some(enabled) = ini
+            .section(Some("clock"))
+            .and_then(|section| section.get("enabled"))
+        {
+            self.clock = !is_off(enabled);
+        }
+        for (section, key) in ES_KEYS {
+            if ini
+                .section(Some(section))
+                .is_some_and(|keys| keys.contains_key(key))
+            {
+                log::info!("overlay.ini: [{section}] {key} is EmulationStation's now: ignored");
             }
         }
         if let Some(percent) = ini
@@ -348,18 +289,6 @@ impl Config {
             .and_then(|section| section.get("battery_percent"))
         {
             self.system.battery_percent = !is_off(percent);
-        }
-        if let Some(dpi) = dpi_of(ini) {
-            self.dpi = dpi;
-        }
-        if let Some(icons) = ini
-            .section(Some("help"))
-            .and_then(|section| section.get("icons"))
-        {
-            match GlyphSet::named(icons) {
-                Some(glyphs) => self.glyphs = glyphs,
-                None => log::warn!("overlay.ini: unknown help icons {icons:?}"),
-            }
         }
         if let Some(standby) = ini
             .section(Some("system"))
@@ -494,25 +423,6 @@ fn set_keys(text: &str, section: &str, keys: &[(&str, &str)]) -> String {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn the_density_follows_the_dpi_and_not_the_height() {
-        let mut config = Config {
-            dpi: 0.0,
-            ..Config::default()
-        };
-        // no dpi: the sizes follow the height
-        assert!((config.density(1080) - 1.0).abs() < f32::EPSILON);
-        // the reference screen: nothing changes
-        config.dpi = REFERENCE_DPI;
-        assert!((config.density(720) - 1.0).abs() < 1e-6);
-        // the same physical size on a screen twice as tall in pixels: a
-        // density that halves the proportion to the height
-        assert!((config.density(1440) - 0.5).abs() < 1e-6);
-        // the Switch's screen: one and a half times larger
-        config.dpi = 237.0;
-        assert!((config.density(720) - 1.5).abs() < 1e-6);
-    }
-
     use super::*;
 
     const VIEW: OskView = OskView {
@@ -582,8 +492,8 @@ mod tests {
         std::fs::write(system.join(FILE_NAME), "[overlay]\nside=left\ndim=0.3\n").unwrap();
         std::fs::write(
             user.join(FILE_NAME),
-            "[overlay]\ndim=2\n[clock]\nseconds=yes\nsmall_format=%H\n\
-             [status]\nbattery_percent=no\n[display]\ndpi=300\n\
+            "[overlay]\ndim=2\n[clock]\nenabled=no\n\
+             [status]\nbattery_percent=no\n\
              [sounds]\nvolume=150\n[system]\nperformance=off\n[volume]\ntoast=yes\n",
         )
         .unwrap();
@@ -591,11 +501,9 @@ mod tests {
         let config = Config::load(&[system, user]);
         assert_eq!(config.side, Side::Left);
         assert!((config.dim - 1.0).abs() < f32::EPSILON);
-        assert_eq!(config.clock.small_format.as_deref(), Some("%H"));
-        assert!(config.clock.seconds);
+        assert!(!config.clock);
         assert!(!config.system.battery_percent && config.system.standby);
         assert!(!config.system.performance);
-        assert!((config.dpi - 300.0).abs() < f32::EPSILON);
         assert_eq!(config.sound_volume, 100);
         assert!(config.volume_toast);
         std::fs::remove_dir_all(dir).unwrap();

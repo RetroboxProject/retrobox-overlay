@@ -182,7 +182,6 @@ pub struct Content {
     pub power_options: PowerOptions,
     /// The Nintendo Switch's performance profiles, on its power page.
     pub performance: Option<Performance>,
-    pub locale: chrono::Locale,
     pub pads: Vec<Pad>,
     /// The controllers, once they are found: they take longer than the
     /// overlay to show.
@@ -196,8 +195,6 @@ pub struct Content {
     pub translator: Translator,
     /// When the process started, to log how long the menu took to show.
     pub launched: Instant,
-    /// The clock's format (in the status line).
-    pub small_clock: String,
     /// Whether the battery's percentage shows in the status line.
     pub battery_percent: bool,
     /// Whether the menu takes the keyboard (and the focus) from the game.
@@ -773,7 +770,6 @@ impl State {
         let mut panel = Panel::new(
             &self.content.theme,
             (width, height),
-            config.density(height),
             &mut self.content.fonts,
             &self.content.title,
             std::mem::take(&mut self.content.items),
@@ -1091,18 +1087,15 @@ impl State {
         .max(Duration::from_millis(1))
     }
 
-    /// The menu's help prompts, at the bottom of the panel: what the selection can do, with the
-    /// most important last (they are the ones that stay when there is no room for all).
+    /// The menu's help prompts, at the bottom of the panel: what the selection can do, in
+    /// retrostation's order (the first ones stay when there is no room for all).
     fn draw_menu_help(&mut self) {
         let Some((panel, _)) = self.panel.as_mut() else {
             return;
         };
         let focus = Focus::of(panel);
         let audio = self.audio.as_ref().is_some_and(|hub| hub.lists_devices());
-        let (ok, back) = (
-            Self::glyph(&self.content.theme.help.ok),
-            Self::glyph(&self.content.theme.help.back),
-        );
+        let (ok, back) = self.content.theme.ok_and_back();
         let texts = &self.content.translator;
         let prompt = |glyph, key: &str| HelpPrompt {
             glyph,
@@ -1113,28 +1106,21 @@ impl State {
         } else {
             "help-close"
         };
-        let mut prompts = Vec::new();
+        let mut prompts = vec![prompt(back, back_key)];
         match focus {
             Focus::Slider => prompts.push(prompt(Glyph::LeftRight, "help-adjust")),
             Focus::Volume => {
                 if audio {
                     prompts.push(prompt(Glyph::North, "help-audio"));
                 }
-                prompts.push(prompt(Glyph::LeftRight, "help-adjust"));
                 prompts.push(prompt(ok, "help-mute"));
+                prompts.push(prompt(Glyph::LeftRight, "help-adjust"));
             }
             Focus::Item | Focus::Quit => prompts.push(prompt(ok, "help-select")),
         }
-        prompts.push(prompt(back, back_key));
-        let glyphs = self.content.config.glyphs;
-        if panel.set_help(prompts, glyphs) {
+        if panel.set_help(prompts) {
             self.draw_panel();
         }
-    }
-
-    /// The glyph of a button's name in the theme (`a`, `b`...).
-    fn glyph(name: &str) -> Glyph {
-        Glyph::named(name).unwrap_or(Glyph::South)
     }
 
     /// Show the disc in the drive and the tray, and fit the disc entries to
@@ -1188,14 +1174,10 @@ impl State {
 
     /// The status line as it is now.
     fn status_bar(&self) -> StatusBar {
-        let (time, meridiem) = if self.content.config.clock.enabled {
-            let now = Local::now();
-            let locale = self.content.locale;
-            let (time, meridiem) = crate::clock::split_meridiem(&self.content.small_clock);
-            (
-                Some(now.format_localized(&time, locale).to_string()),
-                meridiem.map(|marker| now.format_localized(&marker, locale).to_string()),
-            )
+        let (time, meridiem) = if self.content.config.clock {
+            let (time, meridiem) =
+                crate::clock::texts(&Local::now(), &self.content.theme.interface);
+            (Some(time), meridiem)
         } else {
             (None, None)
         };

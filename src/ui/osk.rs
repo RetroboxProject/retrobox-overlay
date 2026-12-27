@@ -1,5 +1,5 @@
-//! The on-screen keyboard: a grid of keys drawn with the menu style of the
-//! active EmulationStation theme, moved through with a controller (or a
+//! The on-screen keyboard: a grid of keys drawn in the menu's style, moved
+//! through with a controller (or a
 //! pointer) and typed on a virtual keyboard (see `Emulator::tap`).
 //!
 //! The keys are physical keys (evdev names), not characters: what a press
@@ -14,8 +14,7 @@
 use cosmic_text::Align;
 use tiny_skia::{Paint, PathBuilder, Pixmap, Stroke, Transform};
 
-use std::collections::HashMap;
-
+use super::glyphs::Glyph;
 use super::icons::Icon;
 use super::layout::{Layout, Page, Slot, Step};
 use super::text::{FontRef, Fonts, TextBox};
@@ -46,8 +45,10 @@ const HOVER_ALPHA: u8 = 0x60;
 const RING_WIDTH: f32 = 0.035;
 const RING_GAP: f32 = 0.02;
 const ACTIVE_ALPHA: u8 = 0x70;
-/// An icon's size on a key, relative to a key's width.
+/// An icon's size on a key, and its button's, relative to a key's width.
 const ICON_SIZE: f32 = 0.42;
+const BADGE_SIZE: f32 = 0.26;
+const BADGE_ALPHA: u8 = 0xB0;
 /// Where the grid starts, in keys: the first letter column.
 const LEFT: f32 = SIDE;
 
@@ -56,9 +57,6 @@ const LEFT: f32 = SIDE;
 pub struct Labels {
     pub accents: String,
 }
-
-/// A badge's icon, plain and on a selected key.
-type BadgeIcon = (Pixmap, Pixmap);
 
 /// What a key does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,9 +104,7 @@ enum Layer {
 struct Key {
     action: Action,
     rect: (f32, f32, f32, f32),
-    /// The help icon's name (`y`, `start`...), written when the theme has
-    /// no such icon.
-    badge: Option<String>,
+    badge: Option<Glyph>,
 }
 
 impl Key {
@@ -148,7 +144,8 @@ pub struct Osk {
     hovered: Option<usize>,
     layout: Layout,
     labels: Labels,
-    icons: HashMap<String, BadgeIcon>,
+    /// Whose buttons the badges are (a set of `Glyph`'s).
+    glyphs: String,
     layer: Layer,
     /// Shift is locked on (capitals) until pressed again; it starts on.
     shift: bool,
@@ -160,7 +157,6 @@ pub struct Osk {
     font: FontRef,
     /// For the keys with a word on them.
     word_font: FontRef,
-    badge_font: FontRef,
     unit: f32,
 }
 
@@ -181,19 +177,18 @@ impl Osk {
             .max(8.0);
         let width = ((COLUMNS + 2.0 * PADDING) * unit).round();
         let height = ((ROWS * ROW_PITCH + 2.0 * PADDING) * unit).round();
-        let keys = Self::layout(unit, &theme.help.back);
+        let keys = Self::layout(unit, theme.ok_and_back().1);
         let selected = keys
             .iter()
             .position(|key| key.action == Action::Char(22))
             .unwrap_or(0);
         let style = &theme.text;
         let font = |size: f32| FontRef {
-            path: style.font.path.clone(),
+            path: style.font.clone(),
             size,
             line_height: size * 1.3,
             bold: false,
         };
-        let icons = Self::badge_icons(theme, &keys, (unit * 0.26).round() as u32);
         Self {
             width: width as u32,
             height: height as u32,
@@ -203,17 +198,16 @@ impl Osk {
             hovered: None,
             layout,
             labels,
-            icons,
+            glyphs: theme.interface.button_glyphs.clone(),
             layer: Layer::Letters,
             shift: true,
             background: theme.background,
-            separator: style.separator_color,
+            separator: theme.edge_line,
             text_color: style.color,
-            selected_text: style.selected_color,
-            selector: style.selector_color,
+            selected_text: theme.accent_text,
+            selector: theme.accent,
             font: font(unit * 0.4),
             word_font: font(unit * 0.28),
-            badge_font: font(unit * 0.2),
             unit,
         }
     }
@@ -235,28 +229,12 @@ impl Osk {
         osk
     }
 
-    /// EmulationStation's icons for the controller buttons the keys name, drawn in
-    /// the text colour and in the selected one.
-    fn badge_icons(theme: &MenuTheme, keys: &[Key], height: u32) -> HashMap<String, BadgeIcon> {
-        let fallback = crate::theme::es_help_icons();
-        keys.iter()
-            .filter_map(|key| key.badge.as_ref())
-            .filter_map(|name| {
-                let path = fallback.join(format!("button_{name}.svg"));
-                let draw = |tint| super::glyphs::draw_svg(&path, height, tint);
-                let normal = draw(theme.text.color.with_alpha(0xB0))?;
-                let selected = draw(theme.text.selected_color.with_alpha(0xB0))?;
-                Some((name.clone(), (normal, selected)))
-            })
-            .collect()
-    }
-
     /// The keys' places, in pixels.
-    fn layout(unit: f32, accents_icon: &str) -> Vec<Key> {
+    fn layout(unit: f32, back: Glyph) -> Vec<Key> {
         let pitch = unit * ROW_PITCH;
         let (pad, gap) = (unit * PADDING, unit * GAP);
         let mut keys = Vec::new();
-        let mut add = |action, x: f32, y: f32, w: f32, h: f32, badge: Option<&str>| {
+        let mut add = |action, x: f32, y: f32, w: f32, h: f32, badge: Option<Glyph>| {
             keys.push(Key {
                 action,
                 rect: (
@@ -265,18 +243,18 @@ impl Osk {
                     w * unit - gap,
                     h * pitch - gap,
                 ),
-                badge: badge.map(str::to_owned),
+                badge,
             });
         };
         let right = LEFT + 10.0;
         // the side columns: layers and tab on the left, the overlay and
         // delete on the right, with shift and enter twice as tall
-        add(Action::Symbols, 0.0, 0.0, SIDE, 1.0, Some("l2"));
+        add(Action::Symbols, 0.0, 0.0, SIDE, 1.0, Some(Glyph::L2));
         add(Action::Tab, 0.0, 1.0, SIDE, 1.0, None);
-        add(Action::Shift, 0.0, 2.0, SIDE, 2.0, Some("r2"));
+        add(Action::Shift, 0.0, 2.0, SIDE, 2.0, Some(Glyph::R2));
         add(Action::Overlay, right, 0.0, SIDE, 1.0, None);
-        add(Action::Backspace, right, 1.0, SIDE, 1.0, Some("y"));
-        add(Action::Enter, right, 2.0, SIDE, 2.0, Some("start"));
+        add(Action::Backspace, right, 1.0, SIDE, 1.0, Some(Glyph::West));
+        add(Action::Enter, right, 2.0, SIDE, 2.0, Some(Glyph::Start));
         for row in 0..4 {
             for column in 0..10 {
                 add(
@@ -292,12 +270,19 @@ impl Osk {
         // the bottom row: the cursors on both sides of the space bar, under
         // the first and last two letters, and close and accents under the
         // side columns
-        add(Action::Close, 0.0, 4.0, SIDE, 1.0, Some("hotkey"));
-        add(Action::CursorLeft, LEFT, 4.0, 2.0, 1.0, Some("l"));
-        add(Action::Space, LEFT + 2.0, 4.0, 6.0, 1.0, Some("x"));
-        add(Action::CursorRight, LEFT + 8.0, 4.0, 2.0, 1.0, Some("r"));
-        // the cancel button, wherever the theme has put it
-        add(Action::Accents, right, 4.0, SIDE, 1.0, Some(accents_icon));
+        add(Action::Close, 0.0, 4.0, SIDE, 1.0, Some(Glyph::Hotkey));
+        add(Action::CursorLeft, LEFT, 4.0, 2.0, 1.0, Some(Glyph::L));
+        add(Action::Space, LEFT + 2.0, 4.0, 6.0, 1.0, Some(Glyph::North));
+        add(
+            Action::CursorRight,
+            LEFT + 8.0,
+            4.0,
+            2.0,
+            1.0,
+            Some(Glyph::R),
+        );
+        // the button to go back
+        add(Action::Accents, right, 4.0, SIDE, 1.0, Some(back));
         keys
     }
 
@@ -530,7 +515,7 @@ impl Osk {
             }
             if selected {
                 // a ring in the text's colour, as the round buttons of the
-                // menu have: it stands out whatever the theme's selector
+                // menu have: it stands out over the accent
                 let (grow, width) = (self.unit * RING_GAP, (self.unit * RING_WIDTH).max(2.0));
                 let ring = rounded_rect(
                     x - grow,
@@ -570,8 +555,8 @@ impl Osk {
                 };
                 fonts.draw(&mut pixmap, font, self.label(key.action), area, text);
             }
-            if let Some(badge) = &key.badge {
-                self.draw_badge(&mut pixmap, fonts, badge, key.rect, (text, selected));
+            if let Some(badge) = key.badge {
+                self.draw_badge(&mut pixmap, badge, key.rect, text);
             }
         }
         self.round_outer_corners(&mut pixmap);
@@ -600,57 +585,21 @@ impl Osk {
         }
     }
 
-    /// The controller button that does a key, in a small outlined box under
-    /// its label.
+    /// The controller button that does a key, under its label.
     fn draw_badge(
         &self,
         pixmap: &mut Pixmap,
-        fonts: &mut Fonts,
-        name: &str,
+        badge: Glyph,
         (x, y, w, h): (f32, f32, f32, f32),
-        (color, selected): (Rgba, bool),
+        color: Rgba,
     ) {
-        if let Some((normal, highlighted)) = self.icons.get(name) {
-            let icon = if selected { highlighted } else { normal };
-            let left = x + (w - icon.width() as f32) / 2.0;
-            let top = y + h * 0.62 + (self.badge_font.line_height - icon.height() as f32) / 2.0;
-            crate::ui::blit(pixmap, icon, (left.round() as i32, top.round() as i32));
-            return;
+        let size = (self.unit * BADGE_SIZE).round();
+        let color = color.with_alpha(BADGE_ALPHA);
+        if let Some(image) = badge.render(&self.glyphs, size as u32, color) {
+            let left = x + (w - image.width() as f32) / 2.0;
+            let top = y + h * 0.62 + (self.unit * BADGE_SIZE - size) / 2.0;
+            crate::ui::blit(pixmap, &image, (left.round() as i32, top.round() as i32));
         }
-        let written = match name {
-            "start" => "+".to_owned(),
-            "hotkey" => "Hotkey".to_owned(),
-            other => other.to_uppercase(),
-        };
-        let badge = written.as_str();
-        let text_width = fonts.measure(&self.badge_font, badge);
-        let line = self.badge_font.line_height;
-        let box_width = (text_width + self.unit * 0.2).max(line);
-        let left = x + (w - box_width) / 2.0;
-        let top = y + h * 0.62;
-        if let Some(path) = rounded_rect(left, top, box_width, line, line / 2.0) {
-            let mut paint = Paint::default();
-            paint.set_color(color.with_alpha(0xB0).to_color());
-            paint.anti_alias = true;
-            let stroke = Stroke {
-                width: (self.unit * 0.02).max(1.0),
-                ..Stroke::default()
-            };
-            pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
-        }
-        fonts.draw(
-            pixmap,
-            &self.badge_font,
-            badge,
-            TextBox {
-                x: left,
-                y: top,
-                width: box_width,
-                height: line,
-                align: Align::Center,
-            },
-            color.with_alpha(0xB0),
-        );
     }
 }
 

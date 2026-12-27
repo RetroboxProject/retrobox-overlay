@@ -1,5 +1,8 @@
 //! EmulationStation's own settings (`es_settings.cfg`, the options of its
-//! advanced menu).
+//! menus).
+
+use std::collections::HashMap;
+use std::path::PathBuf;
 
 use crate::paths;
 
@@ -9,108 +12,187 @@ const RIGHT_STICK_VOLUME: &str = "RightStickVolume";
 /// The option "ENABLE NAVIGATION SOUNDS" of ES's sound settings.
 const NAVIGATION_SOUNDS: &str = "EnableSounds";
 
-/// The option "Language" of ES's settings.
-const LANGUAGE: &str = "Language";
-
-/// The option of the 12-hour clock.
-const CLOCK_12H: &str = "ClockMode12";
-
-/// The option "INVERT BUTTONS" of ES's input settings.
-const INVERT_BUTTONS: &str = "InvertButtons";
-
 /// Whether the right stick sets the volume: ES's option, which is on unless
 /// the file says otherwise (ES does not write an option that has its default
 /// value).
 pub fn right_stick_volume() -> bool {
-    option(RIGHT_STICK_VOLUME).unwrap_or(true)
+    Options::load().boolean(RIGHT_STICK_VOLUME).unwrap_or(true)
 }
 
 /// Whether the menu plays its sounds: ES's option, on by default (Retrobox's
 /// EmulationStation turns it on, upstream's has it off).
 pub fn navigation_sounds() -> bool {
-    option(NAVIGATION_SOUNDS).unwrap_or(true)
+    Options::load().boolean(NAVIGATION_SOUNDS).unwrap_or(true)
 }
 
-/// The option "Language" of ES's settings: a locale such as `es_ES`, empty when ES follows the
-/// system's language (the option is not written then).
-pub fn language() -> String {
-    settings_file()
-        .and_then(|text| string(&text, LANGUAGE))
-        .unwrap_or_default()
+/// How ES's interface is: what the overlay's has the same. An option that is
+/// not written has ES's default value.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Interface {
+    /// A locale such as `es_ES`, empty when ES follows the system's language.
+    pub language: String,
+    /// "INVERT BUTTONS".
+    pub invert_buttons: bool,
+    /// "SHOW CLOCK IN 12-HOUR FORMAT" (with AM or PM).
+    pub clock_12h: bool,
+    /// "SHOW SECONDS ON CLOCK".
+    pub clock_seconds: bool,
+    /// The screen's pixels per inch, for the status line's size (0: it
+    /// follows the screen's height).
+    pub dpi: f32,
+    /// "SIZE OF THE MENUS" (1: 100 %).
+    pub menu_scale: f32,
+    /// "THEME FONT SCALE", which is the size of the help too (None: by the
+    /// screen).
+    pub font_scale: Option<f32>,
+    /// "BUTTON ICONS": a folder of its `resources/help`, empty when the
+    /// theme decides.
+    pub button_glyphs: String,
 }
 
-/// The option "USE A 12-HOUR CLOCK" of ES's settings: off unless the file says otherwise.
-pub fn clock12h() -> bool {
-    option(CLOCK_12H).unwrap_or(false)
+impl Default for Interface {
+    fn default() -> Self {
+        Self::of(&Options::default())
+    }
 }
 
-/// The option "INVERT BUTTONS" of ES's settings: off unless the file says otherwise.
-pub fn invert_buttons() -> bool {
-    option(INVERT_BUTTONS).unwrap_or(false)
+impl Interface {
+    pub fn load() -> Self {
+        Self::of(&Options::load())
+    }
+
+    fn of(options: &Options) -> Self {
+        let number = |name| options.get(name)?.trim().parse::<f32>().ok();
+        // what ES takes as a scale
+        let scale = |name| number(name).filter(|scale| *scale > 0.0 && *scale < 4.0);
+        let text = |name| options.get(name).unwrap_or_default().to_owned();
+        Self {
+            language: text("Language"),
+            invert_buttons: options.boolean("InvertButtons").unwrap_or(false),
+            clock_12h: options.boolean("ClockMode12").unwrap_or(false),
+            clock_seconds: options.boolean("ClockSeconds").unwrap_or(false),
+            dpi: number("OverlayDpi").unwrap_or(237.0).max(0.0),
+            menu_scale: scale("MenuFontScale").unwrap_or(1.0),
+            font_scale: scale("FontScale"),
+            button_glyphs: text("ButtonGlyphs"),
+        }
+    }
 }
 
-/// The user's `es_settings.cfg`, when it can be read.
-fn settings_file() -> Option<String> {
-    paths::config_dirs()
+/// The options that are written, by their names.
+#[derive(Debug, Default)]
+struct Options(HashMap<String, String>);
+
+impl Options {
+    /// The machine's (ES reads them in Retrobox's own sessions alone), then
+    /// the user's over them.
+    fn load() -> Self {
+        let mut options = Self::default();
+        for file in files() {
+            if let Ok(text) = std::fs::read_to_string(file) {
+                options.read(&text);
+            }
+        }
+        options
+    }
+
+    /// Add the options of `text` (`es_settings.cfg`): `<bool name="..."
+    /// value="true" />`. The file may have no single root element, so it is
+    /// read as the lines it has.
+    fn read(&mut self, text: &str) {
+        let wrapped = format!(
+            "<settings>{}</settings>",
+            text.lines()
+                .filter(|line| !line.trim_start().starts_with("<?xml"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        let Ok(document) = roxmltree::Document::parse(&wrapped) else {
+            return;
+        };
+        for node in document.descendants() {
+            if let (Some(name), Some(value)) = (node.attribute("name"), node.attribute("value")) {
+                self.0.insert(name.to_owned(), value.to_owned());
+            }
+        }
+    }
+
+    fn get(&self, name: &str) -> Option<&str> {
+        self.0.get(name).map(String::as_str)
+    }
+
+    fn boolean(&self, name: &str) -> Option<bool> {
+        self.get(name)
+            .map(|value| value.trim().eq_ignore_ascii_case("true"))
+    }
+}
+
+/// Where the options are, the later ones going before.
+fn files() -> Vec<PathBuf> {
+    let mut dirs = paths::config_dirs();
+    let user = dirs
         .pop()
-        .map(|dir| dir.join("frontend/.emulationstation/es_settings.cfg"))
-        .and_then(|file| std::fs::read_to_string(file).ok())
-}
-
-/// A boolean option of the user's `es_settings.cfg`, when it is written.
-fn option(name: &str) -> Option<bool> {
-    settings_file().and_then(|text| boolean(&text, name))
-}
-
-/// The boolean option `name` of `text` (`es_settings.cfg`), if it has it. The
-/// file may have no single root element, so it is read as the lines it has:
-/// `<bool name="..." value="true" />`.
-fn boolean(text: &str, name: &str) -> Option<bool> {
-    value(text, "bool", name).map(|value| value.trim().eq_ignore_ascii_case("true"))
-}
-
-/// The text option `name` of `text`: `<string name="..." value="es_ES" />`.
-fn string(text: &str, name: &str) -> Option<String> {
-    value(text, "string", name)
-}
-
-/// The `value` of the `<kind name="...">` element of `text`.
-fn value(text: &str, kind: &str, name: &str) -> Option<String> {
-    let wrapped = format!(
-        "<settings>{}</settings>",
-        text.lines()
-            .filter(|line| !line.trim_start().starts_with("<?xml"))
-            .collect::<String>()
-    );
-    let document = roxmltree::Document::parse(&wrapped).ok()?;
-    document
-        .descendants()
-        .find(|node| node.has_tag_name(kind) && node.attribute("name") == Some(name))
-        .and_then(|node| node.attribute("value"))
-        .map(str::to_owned)
+        .map(|dir| dir.join("frontend/.emulationstation/es_settings.cfg"));
+    let own_session = std::env::var("RETROBOX_SESSION")
+        .is_ok_and(|session| matches!(session.as_str(), "labwc" | "openbox"));
+    dirs.into_iter()
+        .filter(|_| own_session)
+        .map(|dir| dir.join("retrostation.cfg"))
+        .chain(user)
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn reads_a_boolean_option() {
-        let text = "<?xml version=\"1.0\"?>\n<bool name=\"A\" value=\"true\" />\n<string name=\"B\" value=\"true\" />\n<bool name=\"C\" value=\"false\" />\n";
-        assert_eq!(boolean(text, "A"), Some(true));
-        assert_eq!(boolean(text, "C"), Some(false));
-        // not a boolean, and not there
-        assert_eq!(boolean(text, "B"), None);
-        assert_eq!(boolean(text, "missing"), None);
-        assert_eq!(boolean("not xml <", "A"), None);
+    fn options(texts: &[&str]) -> Options {
+        let mut options = Options::default();
+        for text in texts {
+            options.read(text);
+        }
+        options
     }
 
     #[test]
-    fn reads_a_text_option() {
-        let text = "<?xml version=\"1.0\"?>\n<string name=\"Language\" value=\"es_ES\" />\n<bool name=\"B\" value=\"true\" />\n";
-        assert_eq!(string(text, "Language").as_deref(), Some("es_ES"));
-        // a boolean is not a text option, and a missing one is not there
-        assert_eq!(string(text, "B"), None);
-        assert_eq!(string(text, "missing"), None);
+    fn reads_the_options_with_a_root_or_without_it() {
+        for text in [
+            "<?xml version=\"1.0\"?>\n<bool name=\"A\" value=\"true\" />\n<bool name=\"C\" value=\"false\" />\n",
+            "<?xml version=\"1.0\"?>\n<config>\n<!-- a\n note -->\n<bool name=\"A\"\nvalue=\"true\" />\n<bool name=\"C\" value=\"false\" />\n</config>\n",
+        ] {
+            let options = options(&[text]);
+            assert_eq!(options.boolean("A"), Some(true));
+            assert_eq!(options.boolean("C"), Some(false));
+            assert_eq!(options.boolean("missing"), None);
+        }
+        assert_eq!(options(&["not xml <"]).boolean("A"), None);
+    }
+
+    #[test]
+    fn the_interface_is_es_s() {
+        let machine = "<string name=\"MenuFontScale\" value=\"1.5\" /><int name=\"OverlayDpi\" value=\"96\" />";
+        let user = "<string name=\"Language\" value=\"es_ES\" />\n<bool name=\"ClockSeconds\" value=\"true\" />\n<string name=\"MenuFontScale\" value=\"1.25\" />\n<string name=\"ButtonGlyphs\" value=\"xbox_color\" />";
+        let interface = Interface::of(&options(&[machine, user]));
+        assert_eq!(
+            interface,
+            Interface {
+                language: "es_ES".into(),
+                clock_seconds: true,
+                dpi: 96.0,
+                menu_scale: 1.25,
+                button_glyphs: "xbox_color".into(),
+                ..Interface::default()
+            }
+        );
+        assert!(!interface.clock_12h && !interface.invert_buttons);
+    }
+
+    #[test]
+    fn a_scale_that_es_does_not_take_is_none() {
+        for value in ["0", "4", "Auto", "-1", ""] {
+            let text = format!("<string name=\"MenuFontScale\" value=\"{value}\" />");
+            let interface = Interface::of(&options(&[&text]));
+            assert!((interface.menu_scale - 1.0).abs() < f32::EPSILON, "{value}");
+        }
     }
 }
