@@ -92,6 +92,7 @@ use retrobox_input::press::TAP_MAX;
 use retrobox_input::{es_settings, launch, paths};
 
 mod display;
+mod outputs;
 mod toast_view;
 
 use display::{Display, FRAME_WAIT, Piece, Spec, SurfaceId, X11};
