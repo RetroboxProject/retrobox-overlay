@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn picks_language_and_locale() {
         let tr = Translator::new("ca_ES.UTF-8");
-        assert_eq!(tr.text("menu-quit"), "Surt del joc");
+        assert_eq!(tr.text("menu-quit"), "Surt");
         assert_eq!(tr.locale(), chrono::Locale::ca_ES);
         assert_eq!(Translator::new("pt_BR").locale(), chrono::Locale::pt_BR);
     }
@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn unknown_language_falls_back_to_english() {
         let tr = Translator::new("tlh");
-        assert_eq!(tr.text("menu-quit"), "Quit game");
+        assert_eq!(tr.text("menu-quit"), "Quit");
         assert_eq!(tr.text("no-such-id"), "no-such-id");
     }
 
@@ -163,7 +163,6 @@ mod tests {
             for id in [
                 "menu-quit",
                 "menu-save-quit",
-                "help-quit",
                 "power-title",
                 "help-hold-unsaved",
                 "break-title",

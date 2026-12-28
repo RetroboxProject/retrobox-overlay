@@ -8,7 +8,7 @@ menu-next-disc = Volgende schijf
 menu-prev-disc = Vorige schijf
 menu-reset = Herstarten
 menu-emulator-menu = Emulatormenu
-menu-quit = Spel afsluiten
+menu-quit = Afsluiten
 menu-save-quit = Opslaan en afsluiten
 # the power button and its page (sleep in games; restart and turn off
 # outside them), and the sliders
@@ -38,7 +38,6 @@ help-adjust = AANPASSEN
 help-mute = DEMPEN
 help-move = VERPLAATS
 
-help-quit = SPEL AFSLUITEN
 # the on-screen keyboard's keys
 osk-accents = Accenten
 
@@ -48,7 +47,7 @@ help-cancel = ANNULEREN
 
 # the time played (the menu's status line)
 break-title = Tijd voor een pauze?
-break-text = Je speelt al { $time }. Geef je ogen rust en strek je even uit.
+break-text = Je zit al { $time } achter het scherm. Geef je ogen rust en strek je even uit.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } u
 duration-hours-minutes = { $hours } u { $minutes } min

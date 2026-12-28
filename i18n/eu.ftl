@@ -8,7 +8,7 @@ menu-next-disc = Hurrengo diskoa
 menu-prev-disc = Aurreko diskoa
 menu-reset = Berrabiarazi
 menu-emulator-menu = Emuladorearen menua
-menu-quit = Irten jokotik
+menu-quit = Irten
 menu-save-quit = Gorde eta irten
 # the power button and its page (sleep in games; restart and turn off
 # outside them), and the sliders
@@ -38,7 +38,6 @@ help-adjust = DOITU
 help-mute = ISILDU
 help-move = MUGITU
 
-help-quit = IRTEN JOKOTIK
 # the on-screen keyboard's keys
 osk-accents = Azentuak
 
@@ -48,7 +47,7 @@ help-cancel = UTZI
 
 # the time played (the menu's status line)
 break-title = Atseden bat?
-break-text = { $time } daramatzazu jolasten. Atseden hartu begiei eta luzatu pixka bat.
+break-text = { $time } daramatzazu pantailaren aurrean. Atseden hartu begiei eta luzatu pixka bat.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min

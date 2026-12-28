@@ -8,7 +8,7 @@ menu-next-disc = Disco seguinte
 menu-prev-disc = Disco anterior
 menu-reset = Reiniciar
 menu-emulator-menu = Menu do emulador
-menu-quit = Sair do jogo
+menu-quit = Sair
 menu-save-quit = Guardar e sair
 # the power button and its page (sleep in games; restart and turn off
 # outside them), and the sliders
@@ -38,7 +38,6 @@ help-adjust = AJUSTAR
 help-mute = SILENCIAR
 help-move = MOVER
 
-help-quit = SAIR DO JOGO
 # the on-screen keyboard's keys
 osk-accents = Acentos
 
@@ -48,7 +47,7 @@ help-cancel = CANCELAR
 
 # the time played (the menu's status line)
 break-title = Uma pausa?
-break-text = Estás a jogar há { $time }. Descansa a vista e alonga um pouco.
+break-text = Estás em frente ao ecrã há { $time }. Descansa a vista e alonga um pouco.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min

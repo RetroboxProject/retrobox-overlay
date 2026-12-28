@@ -8,7 +8,7 @@ menu-next-disc = Следующий диск
 menu-prev-disc = Предыдущий диск
 menu-reset = Перезапуск
 menu-emulator-menu = Меню эмулятора
-menu-quit = Выйти из игры
+menu-quit = Выйти
 menu-save-quit = Сохранить и выйти
 # the power button and its page (sleep in games; restart and turn off
 # outside them), and the sliders
@@ -38,7 +38,6 @@ help-adjust = НАСТРОИТЬ
 help-mute = БЕЗ ЗВУКА
 help-move = ДВИГАТЬ
 
-help-quit = ВЫЙТИ ИЗ ИГРЫ
 # the on-screen keyboard's keys
 osk-accents = Акценты
 
@@ -48,7 +47,7 @@ help-cancel = ОТМЕНА
 
 # the time played (the menu's status line)
 break-title = Пора отдохнуть?
-break-text = Вы играете уже { $time }. Дайте глазам отдохнуть и немного разомнитесь.
+break-text = Ты перед экраном уже { $time }. Дай глазам отдохнуть и немного разомнись.
 duration-minutes = { $minutes } мин
 duration-hours = { $hours } ч
 duration-hours-minutes = { $hours } ч { $minutes } мин

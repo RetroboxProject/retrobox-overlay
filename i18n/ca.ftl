@@ -8,7 +8,7 @@ menu-next-disc = Disc següent
 menu-prev-disc = Disc anterior
 menu-reset = Reinicia
 menu-emulator-menu = Menú de l'emulador
-menu-quit = Surt del joc
+menu-quit = Surt
 menu-save-quit = Desa i surt
 # the power button and its page (sleep in games; restart and turn off
 # outside them), and the sliders
@@ -38,7 +38,6 @@ help-adjust = AJUSTAR
 help-mute = SILENCIAR
 help-move = MOURE
 
-help-quit = SURT DEL JOC
 # the on-screen keyboard's keys
 osk-accents = Accents
 
@@ -48,7 +47,7 @@ help-cancel = CANCEL·LA
 
 # the time played (the menu's status line)
 break-title = Un descans?
-break-text = Portes { $time } jugant. Descansa la vista i estira't una mica.
+break-text = Portes { $time } davant la pantalla. Descansa la vista i estira't una mica.
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
