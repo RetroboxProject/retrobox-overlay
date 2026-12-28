@@ -87,6 +87,7 @@ use crate::ui::states::StatesMenu;
 use crate::ui::text::Fonts;
 use crate::volume;
 use nix::sys::inotify::{AddWatchFlags, InitFlags, Inotify};
+use retrobox_input::mode::PadMode;
 use retrobox_input::press::TAP_MAX;
 use retrobox_input::{es_settings, launch, paths};
 
@@ -145,6 +146,8 @@ pub enum Outcome {
     /// The on-screen keyboard's overlay key: the overlay opens once the
     /// keyboard is gone.
     Overlay,
+    /// L1 and R1 held: the controller's other mode, once the overlay is gone.
+    SwitchMode,
 }
 
 impl Outcome {
@@ -188,6 +191,8 @@ pub struct Content {
     pub states: Option<StatesMenu>,
     /// The time played, while a game runs.
     pub play: Option<PlayClock>,
+    /// What the controller can be instead in this game (L1 and R1 held).
+    pub switch_to: Option<PadMode>,
     /// For the texts that change while the menu is open (the disc line).
     pub translator: Translator,
     /// When the process started, to log how long the menu took to show.
@@ -208,6 +213,14 @@ pub struct Content {
     pub controls: Option<Channel<Msg>>,
     /// The screens, for the brightness slider.
     pub screens: Screens,
+}
+
+impl Content {
+    /// What the controller can change to, and how long L1 and R1 are held
+    /// for it.
+    fn mode_switch(&self) -> Option<(PadMode, Duration)> {
+        self.switch_to.zip(self.config.mode_hold)
+    }
 }
 
 /// Redraws of the panel and the keyboard put off while
@@ -295,6 +308,9 @@ struct State {
     /// Quit held down (Confirm, or the pointer on it): since when, and the
     /// timer that fills its ring.
     quit_hold: Option<(Instant, RegistrationToken)>,
+    /// Whether L1 and R1 are down, and the timer while both are.
+    shoulders: (bool, bool),
+    mode_hold: Option<RegistrationToken>,
     started: Option<Instant>,
     outcome: Option<Outcome>,
     /// What applies each slider's changes.
@@ -510,6 +526,8 @@ pub fn run(mut content: Content) -> Result<(Outcome, Emulator, Vec<Setter>)> {
         toast,
         repeat: None,
         quit_hold: None,
+        shoulders: (false, false),
+        mode_hold: None,
         started: None,
         outcome: None,
         setters: Vec::new(),
@@ -1091,6 +1109,13 @@ impl State {
             }
             Focus::Item | Focus::Quit => prompts.push(prompt(ok, "help-select")),
         }
+        if let Some((mode, _)) = self.content.mode_switch() {
+            let key = match mode {
+                PadMode::Pad => "help-pad",
+                PadMode::Mouse => "help-mouse",
+            };
+            prompts.push(prompt(Glyph::LR, key));
+        }
         if panel.set_help(prompts) {
             self.draw_panel();
         }
@@ -1622,6 +1647,9 @@ impl State {
     /// A press or release on a controller: a held direction repeats, as a
     /// held key does (the compositor repeats the keyboard's).
     fn pad_input(&mut self, input: Input) {
+        if self.shoulder(input) {
+            return;
+        }
         let repeats = matches!(input.nav, Nav::Up | Nav::Down | Nav::Left | Nav::Right)
             || (self.stick_active() && matches!(input.nav, Nav::StickUp | Nav::StickDown))
             || self.osk_repeats(input.nav);
@@ -1645,6 +1673,37 @@ impl State {
             }
         }
         self.input(input);
+    }
+
+    /// L1 or R1, where the controller has another mode: both held change it,
+    /// letting go of either first does not. Whether that is all the press does.
+    fn shoulder(&mut self, input: Input) -> bool {
+        let Some((_, hold)) = self.content.mode_switch() else {
+            return false;
+        };
+        match input.nav {
+            Nav::ZoomOut => self.shoulders.0 = input.pressed,
+            Nav::ZoomIn => self.shoulders.1 = input.pressed,
+            _ => return false,
+        }
+        if let Some(timer) = self.mode_hold.take() {
+            self.handle.remove(timer);
+        }
+        if self.shoulders != (true, true) {
+            return false;
+        }
+        let timer = self
+            .handle
+            .insert_source(Timer::from_duration(hold), |_, &mut (), state| {
+                state.mode_hold = None;
+                if state.outcome.is_none() {
+                    state.sounds.play(Sound::Select);
+                    state.outcome = Some(Outcome::SwitchMode);
+                }
+                TimeoutAction::Drop
+            });
+        self.mode_hold = timer.ok();
+        true
     }
 
     /// Whether the right stick does something now: it sizes the on-screen

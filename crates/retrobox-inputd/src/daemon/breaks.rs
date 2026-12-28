@@ -78,7 +78,7 @@ impl State {
         if self.overlay.is_some() || launch::busy() {
             return TimeoutAction::ToDuration(RETRY);
         }
-        self.breaks.show_toast();
+        self.breaks.show_toast("break");
         if let Some(wait) = self.breaks.wait(SLACK) {
             TimeoutAction::ToDuration(wait)
         } else {
@@ -98,20 +98,22 @@ impl Breaks {
         Some(next.saturating_sub(played))
     }
 
-    fn show_toast(&mut self) {
+    /// Show one of the overlay's own toasts (`--toast preset`), in place of
+    /// the one on screen.
+    pub(super) fn show_toast(&mut self, preset: &str) {
         self.hide_toast();
         let shown = Command::new(paths::sibling_command("retrobox-overlay"))
-            .args(["--toast", "break"])
+            .args(["--toast", preset])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn();
         match shown {
             Ok(child) => {
-                log::info!("break suggested ({})", child.id());
+                log::info!("{preset} toast shown ({})", child.id());
                 self.toast = Some(child);
             }
-            Err(err) => log::error!("cannot suggest a break: {err}"),
+            Err(err) => log::error!("cannot show the {preset} toast: {err}"),
         }
     }
 

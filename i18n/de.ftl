@@ -32,6 +32,8 @@ disc-tray-open = Laufwerk offen
 help-choose = AUSWÄHLEN
 help-select = AUSWÄHLEN
 help-hold-unsaved = HALTEN: BEENDEN OHNE SPEICHERN
+help-mouse = MAUS
+help-pad = PAD
 help-back = ZURÜCK
 help-close = SCHLIESSEN
 help-adjust = ANPASSEN
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } Min.
 duration-hours = { $hours } Std.
 duration-hours-minutes = { $hours } Std. { $minutes } Min.
 
+# what the controller is now (a toast)
+mode-mouse = Mausmodus
+mode-pad = Controllermodus

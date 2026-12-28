@@ -32,6 +32,8 @@ disc-tray-open = safata oberta
 help-choose = TRIAR
 help-select = SELECCIONAR
 help-hold-unsaved = MANTENIR: SURT SENSE DESAR
+help-mouse = RATOLÍ
+help-pad = PAD
 help-back = ENRERE
 help-close = TANCAR
 help-adjust = AJUSTAR
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
 
+# what the controller is now (a toast)
+mode-mouse = Mode ratolí
+mode-pad = Mode comandament

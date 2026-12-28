@@ -32,6 +32,8 @@ disc-tray-open = tray open
 help-choose = CHOOSE
 help-select = SELECT
 help-hold-unsaved = HOLD: QUIT WITHOUT SAVING
+help-mouse = MOUSE
+help-pad = CONTROLLER
 help-back = BACK
 help-close = CLOSE
 help-adjust = ADJUST
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
 
+# what the controller is now (a toast)
+mode-mouse = Mouse mode
+mode-pad = Controller mode

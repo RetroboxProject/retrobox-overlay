@@ -46,6 +46,11 @@
 //! hotkey held alone takes its controller for a moment, so a shortcut's
 //! buttons do not reach the game (`shield`).
 //! It also suggests a break after a while playing (`breaks`: a toast).
+//!
+//! In a console session, the overlay can end asking for the game's other mode
+//! (`retrobox_input::mode`: the controller as a mouse, or back). The mapper
+//! changes the profile, and this process keeps the controllers that are a
+//! mouse from the game, but while an overlay is open, which takes them.
 
 mod breaks;
 
@@ -69,6 +74,7 @@ use nix::unistd::Pid;
 use retrobox_input::es_input::{self, Layout};
 use retrobox_input::instance::{self, Instance};
 use retrobox_input::launch;
+use retrobox_input::mode::SWITCH_STATUS;
 use retrobox_input::paths;
 use retrobox_input::probe::{self, Found, Kind};
 
@@ -117,6 +123,8 @@ struct Hold {
     /// Axis -> (centre, half range)
     axes: HashMap<AbsoluteAxisCode, (i32, i32)>,
     shield: Shield,
+    /// The game does not get the controller: it is a mouse.
+    taken: bool,
 }
 
 impl Hold {
@@ -166,6 +174,24 @@ impl Hold {
             blocked: false,
             axes,
             shield: Shield::default(),
+            taken: false,
+        }
+    }
+
+    /// Take the controller from the game, or give it back.
+    fn take(&mut self, device: &mut Device, taken: bool) {
+        if taken == self.taken {
+            return;
+        }
+        let done = if taken {
+            self.shield.lower(device, self.hotkey, false);
+            device.grab()
+        } else {
+            device.ungrab()
+        };
+        match done {
+            Ok(()) => self.taken = taken,
+            Err(err) => log::warn!("cannot change who gets the controller: {err}"),
         }
     }
 
@@ -486,6 +512,7 @@ fn watch_session(handle: &LoopHandle<'static, State>, runtime_dir: &Path) -> Res
         .add_watch(
             runtime_dir,
             AddWatchFlags::IN_CLOSE_WRITE
+                | AddWatchFlags::IN_MODIFY
                 | AddWatchFlags::IN_MOVED_TO
                 | AddWatchFlags::IN_MOVED_FROM
                 | AddWatchFlags::IN_DELETE,
@@ -498,6 +525,8 @@ fn watch_session(handle: &LoopHandle<'static, State>, runtime_dir: &Path) -> Res
                 let changed = inotify.read_events().unwrap_or_default();
                 if changed.iter().any(is_session) {
                     state.load_session();
+                } else if changed.iter().any(is_overlay) {
+                    state.hand_pads();
                 }
                 Ok(PostAction::Continue)
             },
@@ -550,11 +579,18 @@ fn watch_es_input(handle: &LoopHandle<'static, State>) {
     }
 }
 
+/// Whether the session's files changed (being written is not enough).
 fn is_session(event: &InotifyEvent) -> bool {
-    event
-        .name
-        .as_deref()
-        .is_some_and(|name| name == SESSION_FILE || name == retrobox_input::home::HOME_FILE)
+    !event.mask.contains(AddWatchFlags::IN_MODIFY)
+        && event
+            .name
+            .as_deref()
+            .is_some_and(|name| name == SESSION_FILE || name == retrobox_input::home::HOME_FILE)
+}
+
+/// Whether an overlay opened (it writes its pid in its lock) or closed.
+fn is_overlay(event: &InotifyEvent) -> bool {
+    event.name.as_deref() == Some(instance::LOCK_FILE.as_ref())
 }
 
 /// Send a signal to the overlay.
@@ -643,6 +679,7 @@ impl State {
                 watched,
             },
         );
+        self.hand_pads();
     }
 
     /// The game started or ended: map its controllers, or stop; shield its
@@ -659,7 +696,19 @@ impl State {
                 Watched::Keyboard(_) => None,
             });
         self.mapper.load(&self.runtime_dir, pads);
+        self.hand_pads();
         self.follow_breaks();
+    }
+
+    /// Take the controllers that are a mouse from the game, and give the
+    /// others back; all of them while an overlay is open, to be its own.
+    fn hand_pads(&mut self) {
+        let open = instance::overlay_open(&self.runtime_dir);
+        for input in self.inputs.values_mut() {
+            if let Watched::Pad(hold) = &mut input.watched {
+                hold.take(&mut input.device, !open && self.mapper.takes(&input.path));
+            }
+        }
     }
 
     /// `es_input.cfg` changed (a controller configured in EmulationStation):
@@ -788,6 +837,7 @@ impl State {
             hold.shield.lower(device, hold.hotkey, true);
         } else if code == hold.hotkey
             && shielding
+            && !hold.taken
             && hold.dedicated
             && hold.held.len() == 1
             && hold.at_rest(device)
@@ -939,6 +989,9 @@ impl State {
         if power {
             command.arg("--power");
         }
+        if let Some(mode) = self.mapper.next_mode().filter(|_| !power) {
+            command.args(["--switch-to", mode.name()]);
+        }
         if from.is_some() {
             // the controller opened it: the game may keep the keyboard
             command.arg("--from-pad");
@@ -970,13 +1023,12 @@ impl State {
     fn reap(&mut self) {
         self.mapper.reap();
         self.breaks.reap();
-        let finished = self
-            .overlay
-            .as_mut()
-            .is_some_and(|child| !matches!(child.try_wait(), Ok(None)));
-        if !finished {
-            return;
-        }
+        // (the on-screen keyboard's end brings here too)
+        self.hand_pads();
+        let status = match self.overlay.as_mut().map(Child::try_wait) {
+            None | Some(Ok(None)) => return,
+            Some(ended) => ended.ok().flatten(),
+        };
         self.overlay = None;
         let next = self.power == Power::Next;
         self.power = Power::Away;
@@ -988,6 +1040,12 @@ impl State {
         }
         if next {
             self.show(None, true);
+        } else if status.and_then(|status| status.code()) == Some(SWITCH_STATUS.into())
+            && let Some(mode) = self.mapper.switch()
+        {
+            log::info!("the controller is a {} now", mode.name());
+            self.load_session();
+            self.breaks.show_toast(mode.name());
         }
     }
 }

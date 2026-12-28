@@ -84,6 +84,7 @@ pub enum Icon {
     Arrow,
     /// Also the system menu's emblem when controllers are connected.
     Gamepad,
+    Mouse,
     /// The emblem on a Nintendo Switch: wider than the others (57×24).
     Switch,
 }
@@ -98,7 +99,7 @@ fn bare(name: &str) -> &str {
 
 impl Icon {
     /// Every icon (for `named`).
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 41] = [
         Self::Play,
         Self::Save,
         Self::History,
@@ -138,6 +139,7 @@ impl Icon {
         Self::ArrowRightToLine,
         Self::Arrow,
         Self::Gamepad,
+        Self::Mouse,
         Self::Switch,
     ];
 
@@ -253,6 +255,7 @@ impl Icon {
             Self::ArrowRightToLine => icon!("skip-right-line"),
             Self::Arrow => icon!("arrow"),
             Self::Gamepad => icon!("retrobox-gamepad"),
+            Self::Mouse => icon!("mouse-fill"),
             Self::Switch => icon!("switch"),
         }
     }

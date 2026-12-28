@@ -54,6 +54,7 @@ use crate::ui::panel::{MenuAction, MenuItem};
 use crate::ui::states::StatesMenu;
 use crate::ui::text::Fonts;
 use retrobox_input::instance::{self, Instance};
+use retrobox_input::mode::{PadMode, SWITCH_STATUS};
 use retrobox_input::{launch, logging, paths, probe};
 
 /// How much lower the overlay's CPU priority is than the game's.
@@ -63,10 +64,10 @@ const HELP: &str = "\
 retrobox-overlay: Retrobox's in-game menu
 
 Usage: retrobox-overlay [--show [--pad DEVICE]... | --osk | --demo] [--power]
-                        [--version] [--help]
+                        [--switch-to mouse|pad] [--version] [--help]
        retrobox-overlay --toast --title TEXT [--text TEXT] [--icon NAME]
                         [--sound select|back|scroll|none] [--seconds N]
-       retrobox-overlay --toast break
+       retrobox-overlay --toast break|mouse|pad
        retrobox-overlay --volume up|down|mute
 
 Without a mode, asks the daemon to open or close the overlay, or shows the
@@ -86,6 +87,10 @@ directory) when no daemon runs; started again while open, it closes it.
                  the menu: a popup in the middle of the dimmed screen;
                  without --show, asks the daemon for it (as a power button's
                  binding would), or shows it itself when no daemon runs
+  --switch-to MODE
+                 what the controller can be instead (mouse or pad) in this
+                 game: L1 and R1 held ask for it, ending with the status 10
+                 (the daemon, which passes this, changes it)
   --demo         show it even without a running game (to try a theme)
   --toast        a notice at the top of the screen, on the menu's side, for
                  a few seconds (6, or --seconds), over whatever runs and
@@ -93,7 +98,8 @@ directory) when no daemon runs; started again while open, it closes it.
                  --icon: the name of one of the overlay's icons (cup,
                  information...); the texts are shown as given. --toast break:
                  the break reminder (retrobox-inputd shows it after a while
-                 playing: [break] in overlay.ini)
+                 playing: [break] in overlay.ini); --toast mouse, pad: what
+                 the controller is now
   --volume       a volume key: step the default output's volume by 5 %
                  (up to 100 %), or mute and unmute it; with [volume] toast
                  in overlay.ini, show it at the top of the screen, on the
@@ -138,11 +144,13 @@ fn main() -> ExitCode {
     let osk = args.iter().any(|arg| arg == "--osk");
     let from_pad = args.iter().any(|arg| arg == "--from-pad");
     let power = args.iter().any(|arg| arg == "--power");
-    let pads: Vec<PathBuf> = args
-        .windows(2)
-        .filter(|pair| pair[0] == "--pad")
-        .map(|pair| PathBuf::from(&pair[1]))
-        .collect();
+    let values_of = |option: &'static str| {
+        args.windows(2)
+            .filter(move |pair| pair[0] == option)
+            .map(|pair| &pair[1])
+    };
+    let pads: Vec<PathBuf> = values_of("--pad").map(PathBuf::from).collect();
+    let switch_to = values_of("--switch-to").find_map(|mode| PadMode::parse(mode));
     let runtime_dir = paths::runtime_dir();
 
     let result = if !demo
@@ -157,7 +165,7 @@ fn main() -> ExitCode {
             log::info!("asking the daemon ({pid}) to open or close the overlay");
             instance::close_running(Some(pid));
         }
-        Ok(())
+        Ok(Outcome::Back)
     } else {
         trace::trace!(
             "start",
@@ -176,6 +184,7 @@ fn main() -> ExitCode {
             shown,
             demo,
             from_pad,
+            switch_to,
         };
         let result = run(asked, &pads, launched, log.as_ref());
         trace::trace!("exit");
@@ -183,7 +192,8 @@ fn main() -> ExitCode {
         result
     };
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(Outcome::SwitchMode) => ExitCode::from(SWITCH_STATUS),
+        Ok(_) => ExitCode::SUCCESS,
         Err(err) => {
             log::error!("{err:#}");
             ExitCode::FAILURE
@@ -246,6 +256,13 @@ fn toast_screen(request: toast::Request) -> Result<()> {
     show_toast(config, None, |translator| {
         Ok(match request {
             toast::Request::Given(toast) => toast,
+            toast::Request::Mode(mode) => toast::Toast::mode(
+                mode,
+                translator.text(match mode {
+                    PadMode::Pad => "mode-pad",
+                    PadMode::Mouse => "mode-mouse",
+                }),
+            ),
             toast::Request::Break => {
                 let played = session
                     .as_ref()
@@ -335,6 +352,7 @@ fn show_toast(
         emulator: Emulator::none(),
         states: None,
         play: None,
+        switch_to: None,
         translator,
         launched: std::time::Instant::now(),
         battery_percent: false,
@@ -375,6 +393,8 @@ struct Asked {
     demo: bool,
     /// Opened from a controller (see `take_keyboard`).
     from_pad: bool,
+    /// What the controller can be instead in this game.
+    switch_to: Option<PadMode>,
 }
 
 fn run(
@@ -382,12 +402,12 @@ fn run(
     extra_pads: &[PathBuf],
     launched: std::time::Instant,
     log: Option<&std::fs::File>,
-) -> Result<()> {
+) -> Result<Outcome> {
     let demo = asked.demo;
     let (osk, popup) = (asked.shown == Shown::Keyboard, asked.shown == Shown::Power);
     let runtime_dir = paths::runtime_dir();
     let Some(lock) = first_overlay(&runtime_dir, log, demo)? else {
-        return Ok(());
+        return Ok(Outcome::Back);
     };
 
     // what takes a program to read is read from now on, while the rest loads
@@ -401,7 +421,7 @@ fn run(
     let session = running_game(&runtime_dir);
     // the power options are there even where a game turns the menu off
     if !popup && !overlay_allowed(demo, osk, session.as_ref()) {
-        return Ok(());
+        return Ok(Outcome::Back);
     }
     // the overlay comes up alone: no toast over it, or taking its focus away
     toast::close_shown(&runtime_dir);
@@ -434,7 +454,7 @@ fn run(
         sender,
     )
     else {
-        return Ok(());
+        return Ok(Outcome::Back);
     };
 
     // the keyboard types on the game's window: it must keep the focus
@@ -467,6 +487,7 @@ fn run(
         emulator,
         states,
         play,
+        switch_to: asked.switch_to,
         translator,
         launched,
         battery_percent,
@@ -485,7 +506,7 @@ fn run(
     // the last slider change first
     drop(setters);
     after(outcome, &emulator, saves.as_ref().filter(|_| !demo), demo);
-    Ok(())
+    Ok(outcome)
 }
 
 /// What the menu asked for, once the overlay is gone (the demo quits
@@ -514,7 +535,8 @@ fn after(outcome: Outcome, emulator: &Emulator, saves: Option<&SaveStates>, demo
         }
         Outcome::Overlay => open_overlay(),
         Outcome::Request(request) => emulator.back_to_game(request),
-        Outcome::Back => {}
+        // (the daemon changes the mode: it is told by how this process ends)
+        Outcome::SwitchMode | Outcome::Back => {}
     }
 }
 

@@ -165,6 +165,10 @@ mod tests {
                 "menu-save-quit",
                 "power-title",
                 "help-hold-unsaved",
+                "help-mouse",
+                "help-pad",
+                "mode-mouse",
+                "mode-pad",
                 "break-title",
                 "break-text",
             ] {

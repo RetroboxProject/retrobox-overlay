@@ -32,6 +32,8 @@ disc-tray-open = vassoio aperto
 help-choose = SCEGLIERE
 help-select = SELEZIONA
 help-hold-unsaved = TIENI PREMUTO: ESCI SENZA SALVARE
+help-mouse = MOUSE
+help-pad = CONTROLLER
 help-back = INDIETRO
 help-close = CHIUDI
 help-adjust = REGOLA
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
 
+# what the controller is now (a toast)
+mode-mouse = Modalità mouse
+mode-pad = Modalità controller

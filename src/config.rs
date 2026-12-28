@@ -29,6 +29,11 @@
 //!                         ; of the screen on the menu's side (for sessions
 //!                         ; without a desktop's own)
 //!
+//! [mouse]
+//! hold_ms = 1000          ; how long L1 and R1 are held to make a mouse of the
+//!                         ; controller, or a controller again, in a console
+//!                         ; session's games (0: they do not)
+//!
 //! [break]                 ; read by retrobox-inputd (retrobox_input::breaks)
 //! after_min = 120         ; minutes of play before a break is suggested
 //!                         ; (0: never)
@@ -44,6 +49,7 @@
 //! EmulationStation's (see `es_settings::Interface`).
 
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::{Context as _, Result};
 
@@ -60,6 +66,8 @@ const ES_KEYS: [(&str, &str); 4] = [
 ];
 /// The menu's sounds' volume, in percent, by default.
 const SOUND_VOLUME: u8 = 50;
+/// How long L1 and R1 are held to change the controller's mode, by default.
+const MODE_HOLD: Duration = Duration::from_secs(1);
 
 /// Which edge of the screen the menu slides from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +91,9 @@ pub struct Config {
     pub sound_volume: u8,
     /// Whether the volume keys show a toast of the volume.
     pub volume_toast: bool,
+    /// How long L1 and R1 are held to change the controller's mode (None:
+    /// they do not).
+    pub mode_hold: Option<Duration>,
 }
 
 /// The on-screen keyboard's width, relative to the screen's: the least, the
@@ -210,6 +221,7 @@ impl Default for Config {
             },
             sound_volume: SOUND_VOLUME,
             volume_toast: false,
+            mode_hold: Some(MODE_HOLD),
         }
     }
 }
@@ -301,6 +313,15 @@ impl Config {
             .and_then(|section| section.get("performance"))
         {
             self.system.performance = !is_off(performance);
+        }
+        if let Some(ms) = ini
+            .section(Some("mouse"))
+            .and_then(|section| section.get("hold_ms"))
+        {
+            match ms.trim().parse() {
+                Ok(ms) => self.mode_hold = (ms > 0).then(|| Duration::from_millis(ms)),
+                Err(_) => log::warn!("overlay.ini: unknown mouse hold_ms {ms:?}"),
+            }
         }
         self.apply_sounds(ini);
         self.apply_osk(ini);

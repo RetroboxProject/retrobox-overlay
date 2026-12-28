@@ -32,6 +32,8 @@ disc-tray-open = tiroir ouvert
 help-choose = CHOISIR
 help-select = SÉLECTIONNER
 help-hold-unsaved = MAINTENIR : QUITTER SANS SAUVEGARDER
+help-mouse = SOURIS
+help-pad = MANETTE
 help-back = RETOUR
 help-close = FERMER
 help-adjust = RÉGLER
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
 
+# what the controller is now (a toast)
+mode-mouse = Mode souris
+mode-pad = Mode manette

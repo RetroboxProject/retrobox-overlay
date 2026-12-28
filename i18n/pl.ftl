@@ -32,6 +32,8 @@ disc-tray-open = tacka otwarta
 help-choose = PRZEJDŹ
 help-select = WYBIERZ
 help-hold-unsaved = PRZYTRZYMAJ: WYJDŹ BEZ ZAPISU
+help-mouse = MYSZ
+help-pad = KONTROLER
 help-back = WSTECZ
 help-close = ZAMKNIJ
 help-adjust = DOSTOSUJ
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } min
 duration-hours = { $hours } godz.
 duration-hours-minutes = { $hours } godz. { $minutes } min
 
+# what the controller is now (a toast)
+mode-mouse = Tryb myszy
+mode-pad = Tryb kontrolera

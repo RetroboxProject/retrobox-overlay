@@ -32,6 +32,8 @@ disc-tray-open = лоток открыт
 help-choose = ВЫБРАТЬ
 help-select = ВЫБОР
 help-hold-unsaved = УДЕРЖАТЬ: ВЫЙТИ БЕЗ СОХРАНЕНИЯ
+help-mouse = МЫШЬ
+help-pad = ГЕЙМПАД
 help-back = НАЗАД
 help-close = ЗАКРЫТЬ
 help-adjust = НАСТРОИТЬ
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } мин
 duration-hours = { $hours } ч
 duration-hours-minutes = { $hours } ч { $minutes } мин
 
+# what the controller is now (a toast)
+mode-mouse = Режим мыши
+mode-pad = Режим геймпада

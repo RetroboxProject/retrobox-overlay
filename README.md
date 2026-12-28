@@ -24,6 +24,8 @@ It does not work on its own: it needs to know which game is running, and Retrobo
   leaves without saving.
 - **An on-screen keyboard** for the web pages, with Hotkey + Y.
 - **Shortcuts in every emulator**, and controllers that work as a keyboard in the games that need one.
+- **A mouse out of the controller**, or a controller again, holding L1 and R1 with the menu over a game. Only in the
+  sessions of [`retrobox-console-settings`](https://github.com/RetroboxProject/retrobox-console-settings).
 - **Outside a game** it opens too, with the volume, the brightness and sleep. In a Nintendo Switch with Linux, also its
   performance profiles.
 - **A reminder to rest** after two hours playing.

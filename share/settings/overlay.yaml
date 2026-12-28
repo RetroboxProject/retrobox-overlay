@@ -26,6 +26,9 @@ groups:
     settings:
       - {section: sounds, key: volume, kind: integer, default: "50", limits: [0, 100, 5, "%"]}
       - {section: volume, key: toast, kind: bool, default: "false"}
+  - id: overlay_mouse
+    settings:
+      - {section: mouse, key: hold_ms, kind: integer, default: "1000", limits: [0, 5000, 100, ms]}
   - id: overlay_break
     settings:
       - {section: break, key: after_min, kind: integer, default: "120", limits: [0, 720, 15, min]}

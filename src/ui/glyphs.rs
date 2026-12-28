@@ -33,6 +33,7 @@ macro_rules! files {
 const FILES: &[(&str, &str)] = files![
     "button_hotkey",
     "button_l",
+    "button_lr",
     "button_lt",
     "button_r",
     "button_rt",
@@ -43,12 +44,14 @@ const FILES: &[(&str, &str)] = files![
     "buttons_west",
     "dpad_leftright",
     "arcade_6b/button_l",
+    "arcade_6b/button_lr",
     "arcade_6b/button_r",
     "arcade_6b/buttons_east",
     "arcade_6b/buttons_north",
     "arcade_6b/buttons_south",
     "arcade_6b/buttons_west",
     "arcade_8b/button_l",
+    "arcade_8b/button_lr",
     "arcade_8b/button_lt",
     "arcade_8b/button_r",
     "arcade_8b/button_rt",
@@ -58,6 +61,7 @@ const FILES: &[(&str, &str)] = files![
     "arcade_8b/buttons_west",
     "playstation_color/button_hotkey",
     "playstation_color/button_l",
+    "playstation_color/button_lr",
     "playstation_color/button_lt",
     "playstation_color/button_r",
     "playstation_color/button_rt",
@@ -69,6 +73,7 @@ const FILES: &[(&str, &str)] = files![
     "playstation_color/dpad_leftright",
     "playstation_mono/button_hotkey",
     "playstation_mono/button_l",
+    "playstation_mono/button_lr",
     "playstation_mono/button_lt",
     "playstation_mono/button_r",
     "playstation_mono/button_rt",
@@ -102,6 +107,7 @@ const FILES: &[(&str, &str)] = files![
     "xbox_color/buttons_west",
     "xbox_mono/button_hotkey",
     "xbox_mono/button_l",
+    "xbox_mono/button_lr",
     "xbox_mono/button_lt",
     "xbox_mono/button_r",
     "xbox_mono/button_rt",
@@ -113,6 +119,7 @@ const FILES: &[(&str, &str)] = files![
     "xbox_mono/dpad_leftright",
     "xbox_one_color/button_hotkey",
     "xbox_one_color/button_l",
+    "xbox_one_color/button_lr",
     "xbox_one_color/button_lt",
     "xbox_one_color/button_r",
     "xbox_one_color/button_rt",
@@ -138,6 +145,8 @@ pub enum Glyph {
     LeftRight,
     L,
     R,
+    /// L and R together.
+    LR,
     L2,
     R2,
     Start,
@@ -155,6 +164,7 @@ impl Glyph {
             Self::LeftRight => "dpad_leftright",
             Self::L => "button_l",
             Self::R => "button_r",
+            Self::LR => "button_lr",
             Self::L2 => "button_lt",
             Self::R2 => "button_rt",
             Self::Start => "button_start",
@@ -239,7 +249,7 @@ fn draw(svg: &str, height: u32, tint: Rgba) -> Option<Pixmap> {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 11] = [
+    const ALL: [Glyph; 12] = [
         Glyph::South,
         Glyph::East,
         Glyph::West,
@@ -247,6 +257,7 @@ mod tests {
         Glyph::LeftRight,
         Glyph::L,
         Glyph::R,
+        Glyph::LR,
         Glyph::L2,
         Glyph::R2,
         Glyph::Start,

@@ -32,6 +32,8 @@ disc-tray-open = bandeja abierta
 help-choose = ELEGIR
 help-select = SELECCIONAR
 help-hold-unsaved = MANTENER: SALIR SIN GUARDAR
+help-mouse = RATÓN
+help-pad = MANDO
 help-back = VOLVER
 help-close = CERRAR
 help-adjust = AJUSTAR
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
 
+# what the controller is now (a toast)
+mode-mouse = Modo ratón
+mode-pad = Modo mando

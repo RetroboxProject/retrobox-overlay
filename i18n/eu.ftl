@@ -32,6 +32,8 @@ disc-tray-open = erretilua irekita
 help-choose = AUKERATU
 help-select = HAUTATU
 help-hold-unsaved = EUTSI: IRTEN GORDE GABE
+help-mouse = SAGUA
+help-pad = AGINTEA
 help-back = ATZERA
 help-close = ITXI
 help-adjust = DOITU
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
 
+# what the controller is now (a toast)
+mode-mouse = Sagu modua
+mode-pad = Aginte modua

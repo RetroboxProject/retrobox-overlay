@@ -32,6 +32,8 @@ disc-tray-open = bandexa aberta
 help-choose = ESCOLLER
 help-select = SELECCIONAR
 help-hold-unsaved = MANTER: SAÍR SEN GARDAR
+help-mouse = RATO
+help-pad = MANDO
 help-back = VOLVER
 help-close = PECHAR
 help-adjust = AXUSTAR
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } min
 duration-hours = { $hours } h
 duration-hours-minutes = { $hours } h { $minutes } min
 
+# what the controller is now (a toast)
+mode-mouse = Modo rato
+mode-pad = Modo mando

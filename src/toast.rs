@@ -6,15 +6,16 @@
 //! ```text
 //! retrobox-overlay --toast --title TEXT [--text TEXT] [--icon NAME]
 //!                  [--sound NAME|none] [--seconds N]
-//! retrobox-overlay --toast break
+//! retrobox-overlay --toast break|mouse|pad
 //! ```
 //!
 //! The icon is one of the overlay's, by name (its file's in assets/icons),
 //! with or without its `-fill` or `-line` (`cup`, `signal-wifi-off`...); the sound one of the menu's (`select`, the
 //! default, `back`, `scroll`) or `none`. The texts are shown as given: the
 //! caller translates them. A preset is a toast the overlay writes itself:
-//! `break`, the break reminder (the input daemon asks for it, see
-//! `retrobox_input::breaks`).
+//! `break`, the break reminder, and `mouse` and `pad`, what the controller
+//! is now (the input daemon asks for them, see `retrobox_input::breaks` and
+//! `retrobox_input::mode`).
 //!
 //! Toasts never overlap: one waits for the one before it to go (a lock in
 //! the runtime directory), so a burst of them shows one after another. None
@@ -29,6 +30,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context as _, Result, anyhow, bail};
 use nix::fcntl::{Flock, FlockArg};
 use retrobox_input::instance;
+use retrobox_input::mode::PadMode;
 
 use crate::sound::Sound;
 use crate::ui::icons::Icon;
@@ -39,6 +41,8 @@ const DEFAULT_SECONDS: u64 = 6;
 const MAX_SECONDS: u64 = 60;
 /// The break reminder's: a little longer, it has more to read.
 const BREAK_SECONDS: u64 = 8;
+/// The controller's mode's: a glance is enough.
+const MODE_SECONDS: u64 = 3;
 const LOCK_FILE: &str = "toast.lock";
 /// How long the overlay waits for the toasts on screen to go, and how often
 /// it looks.
@@ -66,6 +70,8 @@ pub enum Request {
     /// The break reminder, written here (it needs the game's play time and
     /// the language).
     Break,
+    /// What the controller is now, written here too.
+    Mode(PadMode),
     /// A toast as given.
     Given(Toast),
 }
@@ -78,7 +84,9 @@ impl Request {
         {
             return match preset.as_str() {
                 "break" => Ok(Self::Break),
-                other => Err(anyhow!("unknown toast {other:?} (break)")),
+                other => PadMode::parse(other)
+                    .map(Self::Mode)
+                    .with_context(|| format!("unknown toast {other:?} (break, mouse, pad)")),
             };
         }
         let mut toast = Toast {
@@ -132,6 +140,22 @@ impl Toast {
             text,
             sound: Some(Sound::Select),
             shown: Duration::from_secs(BREAK_SECONDS),
+            level: None,
+        }
+    }
+
+    /// What the controller is now, as `title` says it (silent: the menu
+    /// sounded as it changed).
+    pub fn mode(mode: PadMode, title: String) -> Self {
+        Self {
+            icon: match mode {
+                PadMode::Pad => Icon::Gamepad,
+                PadMode::Mouse => Icon::Mouse,
+            },
+            title,
+            text: String::new(),
+            sound: None,
+            shown: Duration::from_secs(MODE_SECONDS),
             level: None,
         }
     }
@@ -221,6 +245,10 @@ mod tests {
     #[test]
     fn a_preset_or_a_toast_as_given() {
         assert_eq!(Request::parse(&args(&["break"])).unwrap(), Request::Break);
+        assert_eq!(
+            Request::parse(&args(&["mouse"])).unwrap(),
+            Request::Mode(PadMode::Mouse)
+        );
         assert!(Request::parse(&args(&["party"])).is_err());
         let given = Request::parse(&args(&[
             "--title",

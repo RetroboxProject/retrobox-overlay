@@ -36,3 +36,14 @@ and adds its own shortcuts.
 | `condition` | Other inputs that have to be held |
 
 The game also gets the buttons: nothing is taken from it.
+
+## The other mode of a game
+
+In a session of `retrobox-console-settings`, L1 and R1 held for a second with the menu over a game (`hold_ms`, in the
+`[mouse]` section of `overlay.ini`) change what the controller of the first player is, and again to go back:
+
+- In a game it becomes a mouse, with the profile of the apps of Retrobox (`apps.keys`). The game does not get the
+  controller meanwhile.
+- In an app, where it is a mouse already, it becomes a controller and nothing else.
+
+The shortcuts with Hotkey work in both. The next game starts as always.

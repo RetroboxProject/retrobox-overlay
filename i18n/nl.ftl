@@ -32,6 +32,8 @@ disc-tray-open = lade open
 help-choose = KIES
 help-select = SELECTEER
 help-hold-unsaved = INGEDRUKT HOUDEN: AFSLUITEN ZONDER OPSLAAN
+help-mouse = MUIS
+help-pad = CONTROLLER
 help-back = TERUG
 help-close = SLUITEN
 help-adjust = AANPASSEN
@@ -52,3 +54,6 @@ duration-minutes = { $minutes } min
 duration-hours = { $hours } u
 duration-hours-minutes = { $hours } u { $minutes } min
 
+# what the controller is now (a toast)
+mode-mouse = Muismodus
+mode-pad = Controllermodus

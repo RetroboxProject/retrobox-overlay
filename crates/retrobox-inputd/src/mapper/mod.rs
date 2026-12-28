@@ -13,6 +13,10 @@
 //! It reads the devices the daemon already reads (without grabbing them:
 //! the game gets every input too), and stops getting their events while the
 //! overlay has them grabbed: what it held is let go when the overlay opens.
+//!
+//! The player can change the game to its other mode (`other_profile`, see
+//! `retrobox_input::mode`) until it ends. Changed to a mouse, a controller
+//! is no longer the game's: the daemon takes it (`takes`).
 
 mod bind;
 mod engine;
@@ -31,6 +35,7 @@ use self::engine::{Code, Engine};
 use self::output::Output;
 use self::seats::{Identity, Seats};
 use retrobox_input::es_input::Layout;
+use retrobox_input::mode::PadMode;
 use retrobox_input::pad_profile::{self as profile, Profile, Section};
 
 /// How often the sticks move the pointer, and held combinations are looked
@@ -45,15 +50,30 @@ struct Session {
     data: Map<String, Value>,
     /// The player of each controller (its device, resolved).
     players: HashMap<PathBuf, u32>,
+    /// What the controller can change to.
+    next: Option<PadMode>,
+    /// The controllers are not the game's: it was changed to a mouse.
+    takes: bool,
 }
 
 impl Session {
     /// The session in `session.json` of `runtime_dir`, if a game with a
-    /// profile runs.
-    fn load(runtime_dir: &Path) -> Option<Self> {
+    /// profile runs; `switched`: in the game's other mode.
+    fn load(runtime_dir: &Path, switched: bool) -> Option<Self> {
         let text = std::fs::read_to_string(runtime_dir.join("session.json")).ok()?;
         let session: Value = serde_json::from_str(&text).ok()?;
-        let profile = PathBuf::from(session.get("pad_profile")?.as_str()?);
+        let text_of = |key| session.get(key).and_then(Value::as_str);
+        let own = text_of("pad_profile")?;
+        let other = text_of("other_mode")
+            .and_then(PadMode::parse)
+            .zip(text_of("other_profile"));
+        let (profile, next, takes) = match other {
+            Some((mode, profile)) if switched => {
+                (profile, Some(mode.other()), mode == PadMode::Mouse)
+            }
+            _ => (own, other.map(|(mode, _)| mode), false),
+        };
+        let profile = PathBuf::from(profile);
         let data = profile::load(&profile)?;
         let players = session
             .get("controllers")
@@ -70,6 +90,8 @@ impl Session {
             profile,
             data,
             players,
+            next,
+            takes,
         })
     }
 }
@@ -94,6 +116,8 @@ struct Pad {
 #[derive(Default)]
 pub struct Mapper {
     session: Option<Session>,
+    /// The player changed the game to its other mode.
+    switched: bool,
     seats: Seats,
     pads: HashMap<PathBuf, Pad>,
     keyboard: Option<Engine>,
@@ -109,11 +133,13 @@ impl Mapper {
         runtime_dir: &Path,
         pads: impl IntoIterator<Item = (&'a Path, &'a Device, Option<&'a Layout>)>,
     ) {
+        // each game starts in its own mode
+        self.switched &= runtime_dir.join("session.json").exists();
         // EmulationStation in front of the game (its Home mode) has the controllers
         let session = if retrobox_input::home::es_in_front(runtime_dir) {
             None
         } else {
-            Session::load(runtime_dir)
+            Session::load(runtime_dir, self.switched)
         };
         if session == self.session {
             return;
@@ -153,6 +179,23 @@ impl Mapper {
         for (path, device, layout) in pads {
             self.attach(path, device, layout);
         }
+    }
+
+    /// What the controller can change to, while a game with another mode runs.
+    pub fn next_mode(&self) -> Option<PadMode> {
+        self.session.as_ref()?.next
+    }
+
+    /// Change the game's mode, from the next `load` on; what it is then.
+    pub fn switch(&mut self) -> Option<PadMode> {
+        let mode = self.next_mode()?;
+        self.switched = !self.switched;
+        Some(mode)
+    }
+
+    /// Whether the controller is taken from the game (it is a mouse).
+    pub fn takes(&self, path: &Path) -> bool {
+        self.session.as_ref().is_some_and(|session| session.takes) && self.pads.contains_key(path)
     }
 
     /// A controller to map, if it is one of the game's.
@@ -336,7 +379,7 @@ mod tests {
             r#"{"controllers": [{"player": 1, "device": "/dev/input/event7"}]}"#,
         )
         .unwrap();
-        assert_eq!(Session::load(&dir), None);
+        assert_eq!(Session::load(&dir, false), None);
         std::fs::write(
             dir.join("session.json"),
             format!(
@@ -348,9 +391,59 @@ mod tests {
             ),
         )
         .unwrap();
-        let session = Session::load(&dir).unwrap();
+        let session = Session::load(&dir, false).unwrap();
         assert_eq!(session.players[Path::new("/dev/input/event9")], 2);
         assert!(session.data.contains_key("actions_player1"));
+        // no other mode: nothing to change to, whatever was asked
+        assert_eq!((session.next, session.takes), (None, false));
+        assert_eq!(Session::load(&dir, true), Some(session));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_game_changes_to_its_other_mode_and_back() {
+        let dir = std::env::temp_dir().join(format!("inputd-mode-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = |name: &str| dir.join(name);
+        for name in ["own.keys", "other.keys"] {
+            std::fs::write(path(name), "{}").unwrap();
+        }
+        let play = |other_mode: &str| {
+            let session = serde_json::json!({
+                "pad_profile": path("own.keys"),
+                "other_mode": other_mode,
+                "other_profile": path("other.keys"),
+            });
+            std::fs::write(path("session.json"), session.to_string()).unwrap();
+        };
+        let mut mapper = Mapper::default();
+        let state = |mapper: &mut Mapper| {
+            mapper.load(&dir, []);
+            let session = mapper.session.as_ref().unwrap();
+            let name = session.profile.file_name().unwrap().to_owned();
+            (name.into_string().unwrap(), session.next, session.takes)
+        };
+        // a game is a controller's: as a mouse, it no longer gets it
+        play("mouse");
+        let own = ("own.keys".to_owned(), Some(PadMode::Mouse), false);
+        assert_eq!(state(&mut mapper), own);
+        assert_eq!(mapper.switch(), Some(PadMode::Mouse));
+        let other = ("other.keys".to_owned(), Some(PadMode::Pad), true);
+        assert_eq!(state(&mut mapper), other);
+        assert_eq!(mapper.switch(), Some(PadMode::Pad));
+        assert_eq!(state(&mut mapper), own);
+        // the next game starts in its own mode
+        mapper.switch();
+        std::fs::remove_file(path("session.json")).unwrap();
+        mapper.load(&dir, []);
+        assert_eq!(mapper.switch(), None);
+        // an app is a mouse's already: as a controller, nothing is taken
+        play("pad");
+        let own = ("own.keys".to_owned(), Some(PadMode::Pad), false);
+        assert_eq!(state(&mut mapper), own);
+        mapper.switch();
+        let other = ("other.keys".to_owned(), Some(PadMode::Mouse), false);
+        assert_eq!(state(&mut mapper), other);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
